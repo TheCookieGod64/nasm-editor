@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NASM Editor</title>
+<style>
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  body { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background:
+      radial-gradient(900px 480px at 15% -10%, rgba(147,51,234,.30), transparent 60%),
+      radial-gradient(900px 480px at 90% -10%, rgba(0,229,255,.15), transparent 60%),
+      linear-gradient(180deg, #0a0618, #05030f);
+    color: #e6edf3; min-height: 100vh; }
+  body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 999;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px); }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: #0a0618; }
+  ::-webkit-scrollbar-thumb { background: #4c1d95; border-radius: 5px; }
+  ::-webkit-scrollbar-thumb:hover { background: #00e5ff; }
+  header { padding: 16px 20px 4px; }
+  header h1 { font-size: 26px; margin: 0; letter-spacing: 4px; color: #00e5ff; font-weight: 700;
+    text-shadow: 0 0 6px rgba(0,229,255,.9), 0 0 24px rgba(0,229,255,.45); }
+  .hsign { color: #ff2a7a; text-shadow: 0 0 6px rgba(255,42,122,.95), 0 0 24px rgba(255,42,122,.55); }
+  main { max-width: 1400px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: 240px minmax(0,1.65fr) minmax(0,1fr); gap: 16px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: linear-gradient(180deg, rgba(23,12,48,.88), rgba(9,5,26,.95));
+    border: 1px solid rgba(0,229,255,.45); border-radius: 6px;
+    box-shadow: 0 0 16px rgba(0,229,255,.14), inset 0 0 30px rgba(147,51,234,.07);
+    padding: 14px; margin-bottom: 16px; }
+  .card h2 { font-size: 14px; margin: 0 0 10px; color: #00e5ff; text-transform: uppercase; letter-spacing: 2px;
+    text-shadow: 0 0 8px rgba(0,229,255,.6); }
+  .card h2 .step { color: #ff2a7a; border: 1px solid #ff2a7a; border-radius: 3px; padding: 0 6px; margin-right: 8px;
+    font-size: 12px; text-shadow: 0 0 8px rgba(255,42,122,.8); box-shadow: 0 0 8px rgba(255,42,122,.35); }
+  .hint { font-size: 12px; color: #9a8bc7; margin: 6px 0 0; line-height: 1.5; }
+  label { display: block; font-size: 11px; font-weight: 700; color: #b388ff; text-transform: uppercase;
+    letter-spacing: 2px; margin: 10px 0 4px; text-shadow: 0 0 6px rgba(179,136,255,.35); }
+  input[type=text], select { width: 100%; padding: 8px 10px; border: 1px solid #4c1d95; border-radius: 3px;
+    font-size: 14px; background: #05030f; color: #a5f3fc; font-family: inherit; box-shadow: inset 0 0 10px rgba(0,0,0,.6); }
+  input[type=text]:focus, select:focus { outline: none; border-color: #00e5ff; box-shadow: 0 0 10px rgba(0,229,255,.45); }
+  select option { background: #0d0820; color: #a5f3fc; }
+  input.mono, code, pre, textarea, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  button { cursor: pointer; font-family: inherit; text-transform: uppercase; letter-spacing: 1.5px;
+    border: 1px solid #00e5ff; background: rgba(0,229,255,.08); color: #00e5ff; border-radius: 3px;
+    padding: 9px 16px; font-size: 13px; font-weight: 700; text-shadow: 0 0 6px rgba(0,229,255,.7);
+    box-shadow: 0 0 12px rgba(0,229,255,.25); }
+  button:hover { background: rgba(0,229,255,.20); box-shadow: 0 0 18px rgba(0,229,255,.55); }
+  button.secondary { border-color: #ff2a7a; color: #ff7ab0; background: rgba(255,42,122,.07);
+    text-shadow: 0 0 6px rgba(255,42,122,.6); box-shadow: 0 0 10px rgba(255,42,122,.20); }
+  button.secondary:hover { background: rgba(255,42,122,.18); }
+  button:disabled { opacity: .35; cursor: not-allowed; box-shadow: none; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+  .autonote { font-size: 11px; color: #ff7ab0; text-transform: uppercase; letter-spacing: 1.5px;
+    text-shadow: 0 0 6px rgba(255,42,122,.5); }
+  .cmdpreview { font-size: 12.5px; background: #020108; border: 1px dashed rgba(255,42,122,.65); border-radius: 3px;
+    padding: 7px 10px; margin-top: 12px; overflow-x: auto; white-space: nowrap; color: #69f0ae;
+    text-shadow: 0 0 6px rgba(105,240,174,.4); }
+  .editorbar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .editorbar .fname { font-size: 13px; font-weight: 700; color: #ff7ab0; text-shadow: 0 0 6px rgba(255,42,122,.5); }
+  .editorbar select { width: auto; margin-left: auto; font-size: 13px; padding: 5px 7px; }
+  .codebox { background: #030208; border: 1px solid rgba(0,229,255,.5); border-radius: 4px;
+    box-shadow: inset 0 0 30px rgba(0,229,255,.05), 0 0 14px rgba(0,229,255,.12); overflow: auto; max-height: 540px; }
+  .coderow { display: flex; min-width: max-content; }
+  #gutter { position: sticky; left: 0; z-index: 2; background: #070313; padding: 12px 10px 12px 14px;
+    text-align: right; color: #6a5acd; user-select: none; border-right: 1px solid rgba(147,51,234,.35); }
+  #gutter div { height: 21px; }
+  .codearea { position: relative; flex: 1 0 auto; min-height: 420px; }
+  .codefont { font-size: 14px; line-height: 21px; tab-size: 4; white-space: pre; }
+  #highlight { margin: 0; padding: 12px 16px 12px 8px; color: #e6edf3; }
+  #editor { position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; padding: 12px 16px 12px 8px;
+    background: transparent; color: transparent; caret-color: #ff2a7a; border: 0; outline: none; resize: none; overflow: hidden; }
+  #editor::selection { background: rgba(255,42,122,.35); }
+  .tok-com { color: #7a6aa8; font-style: italic; }
+  .tok-str { color: #69f0ae; }
+  .tok-num { color: #ffb020; }
+  .tok-reg { color: #00e5ff; }
+  .tok-dir { color: #b388ff; }
+  .tok-ins { color: #ff2a7a; font-weight: 700; }
+  .tok-lab { color: #ffe74c; }
+  .termwrap { max-width: 1220px; margin: 0 auto; padding: 0 16px 8px; }
+  #term { background: #020108; color: #c4b5fd; border: 1px solid rgba(255,42,122,.45); border-radius: 4px;
+    box-shadow: inset 0 0 24px rgba(255,42,122,.06), 0 0 12px rgba(255,42,122,.12);
+    padding: 12px 14px; height: 230px; overflow-y: auto; font-size: 13px; line-height: 1.45;
+    white-space: pre-wrap; word-break: break-word; margin: 0; }
+  #term .err { color: #ff5370; }
+  #term .cmd { color: #00e5ff; }
+  .termin { display: flex; gap: 8px; margin-top: 8px; }
+  .termin .prompt { font-weight: 700; padding-top: 8px; color: #ff2a7a; text-shadow: 0 0 6px rgba(255,42,122,.7); }
+  .termin input { flex: 1; }
+  .explorer .exp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .explorer .exp-head > span:first-child { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #9a8bc7; font-weight: 700; }
+  .exp-actions { display: flex; gap: 6px; }
+  .exp-btn { padding: 2px 8px; font-size: 11px; }
+  .exp-root { font-size: 12px; font-weight: 700; letter-spacing: 1px; color: #e6edf3; padding: 4px 6px; text-transform: uppercase; }
+  .exp-tree { list-style: none; margin: 0; padding: 0; font-size: 13px; max-height: 330px; overflow-y: auto; }
+  .exp-tree li { display: flex; gap: 7px; align-items: center; padding: 4px 8px; border-radius: 3px; cursor: pointer; color: #c9c2e8; border-left: 2px solid transparent; }
+  .exp-tree li:hover { background: rgba(0,229,255,.08); }
+  .exp-tree li.sel { background: rgba(0,229,255,.16); border-left-color: #00e5ff; color: #fff; }
+  .exp-tree .fname2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .exp-tree .sz { color: #9a8bc7; margin-left: auto; font-size: 11px; flex: none; }
+  .exp-tree button { padding: 1px 7px; font-size: 11px; flex: none; }
+  .ficon { font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 2px; letter-spacing: .5px; flex: none; }
+  .ficon-asm { background: #1565c0; color: #fff; }
+  .ficon-obj { background: #b45309; color: #fff; }
+  .ficon-bin { background: #7c3aed; color: #fff; }
+  .ficon-exe { background: #059669; color: #fff; }
+  .ficon-txt { background: #475569; color: #fff; }
+  .inspector { border-top: 1px solid rgba(147,51,234,.4); margin-top: 10px; padding-top: 10px; }
+  .insp-title { color: #00e5ff; font-size: 12px; margin-bottom: 6px; word-break: break-all; }
+  .insp-body { color: #9a8bc7; font-size: 11px; line-height: 1.5; max-height: 150px; overflow: auto; margin: 0 0 8px; white-space: pre; }
+  .inspector button { width: 100%; padding: 5px 10px; font-size: 12px; }
+  .note { background: rgba(0,255,170,.07); border: 1px solid #69f0ae; color: #bbf7d0; border-radius: 4px;
+    padding: 9px 11px; font-size: 13px; margin-top: 10px; display: none; }
+  footer { max-width: 1220px; margin: 0 auto; padding: 4px 16px 26px; font-size: 12.5px; color: #8f83b8; line-height: 1.55; }
+  footer code { background: #1b1035; color: #00e5ff; border: 1px solid rgba(0,229,255,.30); border-radius: 3px; padding: 1px 5px; font-size: 12px; }
+  a { color: #00e5ff; }
+  .roast h2 { color: #ff2a7a; text-shadow: 0 0 8px rgba(255,42,122,.7); }
+  .roast-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 900px) { .roast-cols { grid-template-columns: 1fr; } }
+  .roast-col h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; }
+  .roast-bad h3 { color: #ff5370; }
+  .roast-good h3 { color: #69f0ae; text-shadow: 0 0 8px rgba(105,240,174,.5); }
+  .roast ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.65; }
+  .roast-bad ul { color: #8f83b8; }
+  .roast-good ul { color: #c9f7e3; }
+  .roast .score { margin: 16px 0 0; text-align: center; color: #00e5ff; letter-spacing: 3px;
+    text-transform: uppercase; font-weight: 700; font-size: 15px; text-shadow: 0 0 8px rgba(0,229,255,.6); }
+  .bighead { text-align: center; font-weight: 800; letter-spacing: 4px; text-transform: uppercase;
+    font-size: clamp(26px, 6vw, 64px); line-height: 1.15; padding: 22px 12px 4px;
+    color: #ff2a7a; background: linear-gradient(90deg, #ff2a7a, #00e5ff, #69f0ae, #ff2a7a);
+    background-size: 200% auto; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 12px rgba(255,42,122,.45)); animation: slopslide 6s linear infinite; }
+  @keyframes slopslide { to { background-position: 200% center; } }
+</style>
+</head>
+<body>
+<div class="bighead">VIBECODED AI SLOP, BTW</div>
+<header>
+  <h1><span class="hsign">&gt;</span> NASM EDITOR</h1>
+</header>
+
+<main>
+  <section>
+    <div class="card explorer">
+      <div class="exp-head">
+        <span>Explorer</span>
+        <span class="exp-actions">
+          <button type="button" id="newFileBtn" class="secondary exp-btn" title="New file">+ File</button>
+          <button type="button" id="refreshBtn" class="secondary exp-btn" title="Refresh">⟳</button>
+        </span>
+      </div>
+      <div class="exp-root">▾ Workspace</div>
+      <ul id="filelist" class="exp-tree"></ul>
+      <div id="inspector" class="inspector" style="display:none">
+        <div class="insp-title mono" id="inspTitle"></div>
+        <pre class="insp-body mono" id="inspBody"></pre>
+        <button type="button" id="inspDownload" class="secondary">Download</button>
+      </div>
+      <div class="note" id="runNote"></div>
+      <p class="hint">Only this workspace exists here — nothing else. Click a source file to open it in the editor; click a binary to inspect and download it.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="card">
+      <div class="editorbar">
+        <span class="fname mono" id="fname">main.asm</span>
+        <select id="example" title="Load an example">
+          <option value="hello">Example: Hello, world!</option>
+          <option value="sum">Example: Sum 1..100</option>
+          <option value="echo">Example: Echo input</option>
+        </select>
+      </div>
+      <div class="codebox" id="codebox">
+        <div class="coderow">
+          <div id="gutter" class="mono codefont"></div>
+          <div class="codearea">
+            <pre id="highlight" class="mono codefont" aria-hidden="true"><code id="highlightCode"></code></pre>
+            <textarea id="editor" class="mono codefont" spellcheck="false" aria-label="Assembly code editor"></textarea>
+          </div>
+        </div>
+      </div>
+      <p class="hint">NASM syntax · <span class="mono">;</span> starts a comment · Tab inserts one tab byte (0x09) — boom, minuscule optimization. Your code is saved in this browser automatically.</p>
+    </div>
+
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2><span class="step">1</span>Compile with NASM</h2>
+      <label for="infile">Input file</label>
+      <input type="text" id="infile" value="main.asm" class="mono">
+      <label for="format">Format</label>
+      <select id="format">
+        <option value="elf64" selected>elf64 — Linux x86-64 object (.o)</option>
+        <option value="elf32">elf32 — Linux i386 object (.o)</option>
+        <option value="bin">bin — flat binary</option>
+      </select>
+      <label for="outfile">Output file</label>
+      <input type="text" id="outfile" value="main.o" class="mono">
+      <label for="extra">FLAGS</label>
+      <input type="text" id="extra" placeholder="Any flags, e.g. -g -F dwarf -DNAME=1" class="mono">
+      <div class="cmdpreview mono" id="cmdpreview">$ nasm -f elf64 main.asm -o main.o</div>
+      <div class="row">
+        <button id="compileBtn">Compile with NASM</button>
+      </div>
+      <p class="hint">This step is wrapped: just fill in the fields above. The exact command is shown and sent to the terminal below. A flat .bin auto-downloads.</p>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">2</span>Link binary</h2>
+      <label for="linkdriver">Linker</label>
+      <select id="linkdriver">
+        <option value="ld" selected>ld</option>
+        <option value="gcc">gcc</option>
+      </select>
+      <label for="linkoutput">Output file</label>
+      <input type="text" id="linkoutput" value="program" class="mono">
+      <label for="linkinputs">Input files</label>
+      <input type="text" id="linkinputs" value="main.o" class="mono">
+      <label for="linkflags">FLAGS</label>
+      <input type="text" id="linkflags" placeholder="gcc: -nostdlib -static · ld: -e _start" class="mono">
+      <div class="cmdpreview mono" id="linkpreview">$ ld main.o -o program</div>
+      <div class="row">
+        <button id="linkBtn">Link</button>
+        <span class="autonote">auto-downloads the binary</span>
+      </div>
+      <p class="hint" id="linkHint">Same wrapped style as step 1. Prefer typing it yourself? The terminal below takes full <span class="mono">ld</span>/<span class="mono">gcc</span> commands too.</p>
+    </div>
+  </aside>
+</main>
+
+<div class="termwrap">
+  <div class="card" style="margin-bottom:0">
+    <h2>Terminal <span style="font-weight:400;color:#6b7280;font-size:12px">— nasm / ld / gcc and a few shell basics. Type <span class="mono">help</span> for the list.</span></h2>
+    <pre id="term"></pre>
+    <div class="termin">
+      <span class="prompt mono">$</span>
+      <input type="text" id="termin" class="mono" placeholder="e.g. nasm -f elf64 main.asm -o main.o" autocomplete="off" spellcheck="false">
+      <button id="runBtn" class="secondary">Run</button>
+      <button id="clearBtn" class="secondary">Clear</button>
+    </div>
+  </div>
+</div>
+
+
+<div class="termwrap">
+  <div class="card roast">
+    <h2><span class="step">VS</span>Albert check — the other playground vs. this file</h2>
+    <div class="roast-cols">
+      <div class="roast-col roast-bad">
+        <h3>✗ robalb's x86_64 playground (aka Albert)</h3>
+        <ul>
+          <li>Needs the internet <b>and</b> a server on another continent just to assemble <span class="mono">mov rax, 60</span>.</li>
+          <li>Your code takes a holiday to a datacenter, waits in a queue, and comes back as a text box. That's not compiling, that's pen-palling a CPU.</li>
+          <li>The big prize at the end? A little box with some text in it. Congratulations, you received a <b>screenshot</b> of a binary.</li>
+          <li>Wifi dies = assembly dies. Man stares at empty text box. Text box wins.</li>
+          <li>Assemble with FASM, with NASM, with everything — the result is still always: type, hope, box.</li>
+          <li>Loading spinners. Queues. Patience sold separately. Your program runs on <b>their</b> computer, on <b>their</b> schedule.</li>
+          <li>And the name? RobAlb got promoted to Albert Einstein of playgrounds because somebody said it with an "s". Nobody knows why. Nobody can stop it.</li>
+        </ul>
+      </div>
+      <div class="roast-col roast-good">
+        <h3>✓ this one html file</h3>
+        <ul>
+          <li>One file. Double-click it. Done. No server, no queue, no spinner of death.</li>
+          <li>Click <b>COMPILE WITH NASM</b> in hot-pink neon like you're firing up a 1994 arcade cabinet.</li>
+          <li>Click <b>LINK</b> and a <b>real binary auto-downloads</b> to your machine. Not a screenshot. A file. That runs. Verified against real GNU ld.</li>
+          <li>Offline. Airplane mode. School PC from 2009. Still compiles. Still links. Still downloads.</li>
+          <li>Your code never leaves your browser. Privacy: absolute. Server load: zero. Albert's datacenter: deeply jealous.</li>
+          <li>Neon syntax highlighting, line numbers that actually line up, and a real terminal where you type real <span class="mono">ld</span>/<span class="mono">gcc</span> commands like a grown-up.</li>
+          <li>114 KB of pure neon truth that does the whole job while Albert is still waiting for his server to wake up.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="score">Playgrounds 0 — 1 html file</p>
+  </div>
+</div>
+
+<footer>
+  <p><b>Running your program:</b> download it from “Output files”, then on Linux: <code>chmod +x program &amp;&amp; ./program</code> (elf32 needs 32-bit support enabled on the system). The <code>.o</code> and <code>bin</code> files are standard formats — you can also link/run them with the real <code>nasm</code>/<code>ld</code>/<code>gcc</code> on your own machine.</p>
+  <p><b>About the toolchain:</b> this page contains compact in-browser implementations of the NASM assembler, the GNU-style linker and the gcc link driver, so everything works offline in a single file with no server. A literal port of GCC + libc compiled to WebAssembly would be 50&nbsp;MB or more, so <code>gcc</code> here links with <code>-nostdlib</code> semantics (<code>_start</code> + syscalls, no libc). Supported NASM subset: <code>section/global/extern/equ/org/bits/align/times</code>, <code>db/dw/dd/dq</code>, <code>resb/resw/resd/resq</code>, and the common integer instructions (<code>mov, lea, push, pop, add, sub, cmp, xor, and, or, test, inc, dec, shl/shr/sar, mul, div, idiv, imul, jmp, jcc, call, ret, syscall, int, movzx/movsx, setcc, cmovcc</code>, string ops, …). Anything else gives a clear error with a line number.</p>
+</footer>
+
+<script>
+/*__NASM_CORE__*/
+</script>
+<script>
+(function () {
+  'use strict';
+  var core = window.NasmCore;
+  var HELLO = [
+    'section .data',
+    '\tmsg db "Hello World!", 10',
+    '\tlen equ $ - msg',
+    '',
+    'section .text',
+    '\tglobal _start',
+    '',
+    '_start:',
+    '\tmov rax, 1',
+    '\tmov rdi, 1',
+    '\tmov rsi, msg',
+    '\tmov rdx, len',
+    '\tsyscall ; Hello World!',
+    '',
+    '\tmov rax, 60',
+    '\txor rdi, rdi',
+    '\tsyscall ; exit code 0',
+    ''
+  ].join('\n');
+  var SUM = [
+    '; Sum 1..100 = 5050, printed as decimal text',
+    'global _start',
+    '',
+    'section .bss',
+    'numbuf: resb 32',
+    '',
+    'section .data',
+    'nl: db 10',
+    '',
+    'section .text',
+    '_start:',
+    '\tmov ecx, 100\t\t; i = 100',
+    '\txor eax, eax\t\t; sum = 0',
+    '.loop:',
+    '\tadd eax, ecx',
+    '\tdec ecx',
+    '\tjnz .loop',
+    '\tlea rbp, [rel numbuf+32]\t; write digits backwards from the end',
+    '.convert:',
+    '\txor edx, edx',
+    '\tmov ecx, 10',
+    '\tdiv ecx\t\t\t\t; eax = quotient, edx = remainder',
+    '\tadd edx, \'0\'',
+    '\tdec rbp',
+    '\tmov [rbp], dl',
+    '\ttest eax, eax',
+    '\tjnz .convert',
+    '\tmov rax, 1',
+    '\tmov rdi, 1',
+    '\tmov rsi, rbp',
+    '\tlea rdx, [rel numbuf+32]',
+    '\tsub rdx, rbp\t\t; length',
+    '\tsyscall',
+    '\tmov rax, 1\t\t\t; newline',
+    '\tmov rdi, 1',
+    '\tlea rsi, [rel nl]',
+    '\tmov rdx, 1',
+    '\tsyscall',
+    '\tmov rax, 60',
+    '\txor rdi, rdi',
+    '\tsyscall',
+    ''
+  ].join('\n');
+  var ECHO = [
+    '; Echo: reads up to 64 bytes from stdin and writes them back',
+    '; Try it after downloading:  echo hello | ./program',
+    'global _start',
+    '',
+    'section .bss',
+    'buf: resb 64',
+    '',
+    'section .text',
+    '_start:',
+    '\tmov rax, 0\t\t\t; read',
+    '\tmov rdi, 0\t\t\t; stdin',
+    '\tlea rsi, [rel buf]',
+    '\tmov rdx, 64',
+    '\tsyscall\t\t\t\t; rax = bytes read',
+    '\tmov rdx, rax',
+    '\tmov rax, 1\t\t\t; write',
+    '\tmov rdi, 1\t\t\t; stdout',
+    '\tlea rsi, [rel buf]',
+    '\tsyscall',
+    '\tmov rax, 60\t\t\t; exit',
+    '\txor rdi, rdi',
+    '\tsyscall',
+    ''
+  ].join('\n');
+  var EXAMPLES = { hello: HELLO, sum: SUM, echo: ECHO };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var editor = $('editor'), gutter = $('gutter'), term = $('term');
+  var files = new Map();
+  var lastOutput = 'main.o';
+  var outputTouched = false;
+  var history = [], histIdx = -1;
+  var currentExample = 'hello';
+
+  function enc(s) { return new TextEncoder().encode(s); }
+  function store(k, v) { try { localStorage.setItem('nasm-editor:' + k, v); } catch (e) {} }
+  function load(k) { try { return localStorage.getItem('nasm-editor:' + k); } catch (e) { return null; } }
+
+  function syncEditor() {
+    var name = $('infile').value.trim() || 'main.asm';
+    files.set(name, enc(editor.value));
+    $('fname').textContent = name;
+  }
+  function log(text, cls) {
+    var span = document.createElement('span');
+    if (cls) span.className = cls;
+    span.textContent = text + '\n';
+    term.appendChild(span);
+    term.scrollTop = term.scrollHeight;
+  }
+  function runCmd(line) {
+    if (!line.trim()) return { lines: [] };
+    log('$ ' + line, 'cmd');
+    syncEditor();
+    var res = core.execCommand(line, { files: files });
+    if (res.clear) { term.innerHTML = ''; }
+    else res.lines.forEach(function (l) { log(l.t, l.err ? 'err' : ''); });
+    renderExplorer();
+    if (!hadError(res) && !res.clear) {
+      var toks = line.trim().split(/\s+/);
+      try {
+        if (toks[0] === 'ld' || toks[0] === 'gcc') {
+          var oi = toks.indexOf('-o');
+          var ob = oi >= 0 ? toks[oi + 1] : 'a.out';
+          if (ob && files.has(ob)) download(ob);
+        } else if (toks[0] === 'nasm' && /(^|\s)-f\s*bin(\s|$)|-fbin(\s|$)/.test(line)) {
+          var ni = toks.indexOf('-o');
+          var nb = ni >= 0 ? toks[ni + 1] : replaceExt(($('infile').value.trim() || 'main.asm'), '.bin');
+          if (nb && files.has(nb)) download(nb);
+        }
+      } catch (e) { /* download unavailable here; manual buttons still work */ }
+    }
+    return res;
+  }
+  function hadError(res) { return res.lines.some(function (l) { return l.err; }); }
+  function download(name) {
+    var bytes = files.get(name);
+    if (!bytes) return;
+    if (typeof URL === 'undefined' || !URL.createObjectURL) return;
+    var url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
+    var a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+  var selectedFile = null;
+  function fileKind(name) {
+    if (/\.(asm|s|txt|lst)$/i.test(name)) return 'text';
+    if (/\.o$/i.test(name)) return 'object';
+    if (/\.bin$/i.test(name)) return 'binary';
+    var b = files.get(name);
+    if (b && b.length > 4 && b[0] === 0x7f && b[1] === 0x45) return 'executable';
+    return 'file';
+  }
+  function iconFor(name) {
+    var k = fileKind(name);
+    if (k === 'text') return ['ASM', 'ficon-asm'];
+    if (k === 'object') return ['OBJ', 'ficon-obj'];
+    if (k === 'binary') return ['BIN', 'ficon-bin'];
+    if (k === 'executable') return ['EXE', 'ficon-exe'];
+    return ['TXT', 'ficon-txt'];
+  }
+  function hexPreview(bytes) {
+    var lines = [], lim = Math.min(bytes.length, 128);
+    for (var off = 0; off < lim; off += 16) {
+      var hex = '', asc = '';
+      for (var i = 0; i < 16; i++) {
+        var v = bytes[off + i];
+        hex += (v === undefined ? '   ' : v.toString(16).padStart(2, '0') + ' ');
+        asc += v === undefined ? ' ' : (v >= 32 && v < 127 ? String.fromCharCode(v) : '.');
+      }
+      lines.push(off.toString(16).padStart(4, '0') + '  ' + hex + ' |' + asc + '|');
+    }
+    if (bytes.length > lim) lines.push('... (' + (bytes.length - lim) + ' more bytes)');
+    return lines.join('\n');
+  }
+  function openTextFile(name) {
+    var txt = new TextDecoder().decode(files.get(name));
+    $('infile').value = name;
+    editor.value = txt;
+    currentExample = 'custom';
+    editor.dispatchEvent(new Event('input'));
+    refreshPreview();
+    if (/\.asm$/i.test(name)) {
+      $('linkinputs').value = replaceExt(name, $('format').value === 'bin' ? '.bin' : '.o');
+      refreshLinkPreview();
+    }
+    selectedFile = name;
+    renderExplorer();
+  }
+  function inspectFile(name) {
+    selectedFile = name;
+    var b = files.get(name);
+    $('inspTitle').textContent = name + ' \u00b7 ' + fileKind(name) + ' \u00b7 ' + b.length + ' bytes';
+    $('inspBody').textContent = hexPreview(b);
+    $('inspector').style.display = 'block';
+    renderExplorer();
+  }
+  function renderExplorer() {
+    var ul = $('filelist');
+    ul.innerHTML = '';
+    var names = Array.from(files.keys()).sort();
+    if (!names.length) {
+      var li0 = document.createElement('li');
+      li0.textContent = 'Empty workspace';
+      li0.style.color = '#9a8bc7';
+      ul.appendChild(li0);
+      return;
+    }
+    names.forEach(function (name) {
+      var li = document.createElement('li');
+      if (name === selectedFile) li.className = 'sel';
+      var ic = iconFor(name);
+      var badge = document.createElement('span');
+      badge.className = 'ficon mono ' + ic[1];
+      badge.textContent = ic[0];
+      var nm = document.createElement('span'); nm.className = 'fname2 mono'; nm.textContent = name;
+      var sz = document.createElement('span'); sz.className = 'sz'; sz.textContent = files.get(name).length + 'B';
+      var dl = document.createElement('button'); dl.className = 'secondary'; dl.textContent = '\u2b07'; dl.title = 'Download ' + name;
+      dl.addEventListener('click', function (ev) { ev.stopPropagation(); download(name); });
+      li.appendChild(badge); li.appendChild(nm); li.appendChild(sz); li.appendChild(dl);
+      if (name !== ($('infile').value.trim() || 'main.asm')) {
+        var del = document.createElement('button'); del.className = 'secondary'; del.textContent = '\u2715'; del.title = 'Delete ' + name;
+        del.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          if (confirm('Delete ' + name + ' from the workspace?')) {
+            files.delete(name);
+            if (selectedFile === name) { selectedFile = null; $('inspector').style.display = 'none'; }
+            renderExplorer();
+          }
+        });
+        li.appendChild(del);
+      }
+      li.addEventListener('click', function () {
+        selectedFile = name;
+        if (fileKind(name) === 'text') openTextFile(name);
+        else inspectFile(name);
+      });
+      ul.appendChild(li);
+    });
+  }
+  $('newFileBtn').addEventListener('click', function () {
+    var name = null;
+    try { name = prompt('New file name:', 'new.asm'); } catch (e) { name = null; }
+    if (!name || !name.trim()) return;
+    name = name.trim();
+    if (files.has(name)) { selectedFile = name; renderExplorer(); return; }
+    files.set(name, enc(/\.asm$/i.test(name) ? '; ' + name + '\n\n' : ''));
+    selectedFile = name;
+    if (fileKind(name) === 'text') openTextFile(name); else renderExplorer();
+  });
+  $('refreshBtn').addEventListener('click', function () { renderExplorer(); });
+  $('inspDownload').addEventListener('click', function () { if (selectedFile && files.has(selectedFile)) download(selectedFile); });
+  function showRunNote(name, isBin) {
+    var note = $('runNote');
+    note.style.display = 'block';
+    if (isBin) {
+      note.innerHTML = 'Flat binary ready: <b class="mono">' + name + '</b> (download it above). ' +
+        'No linking needed. Boot it with QEMU etc., e.g. <code>qemu-system-x86_64 -drive file=' + name + ',format=raw</code>.';
+    } else {
+      note.innerHTML = 'Executable ready: <b class="mono">' + name + '</b> (download it above). ' +
+        'On Linux run: <code>chmod +x ' + name + ' &amp;&amp; ./' + name + '</code>';
+    }
+  }
+  function buildNasmCmd() {
+    var fmt = $('format').value, inp = $('infile').value.trim() || 'main.asm',
+        out = $('outfile').value.trim() || 'main.o', extra = $('extra').value.trim();
+    return 'nasm -f ' + fmt + ' ' + inp + ' -o ' + out + (extra ? ' ' + extra : '');
+  }
+  function refreshPreview() { $('cmdpreview').textContent = '$ ' + buildNasmCmd(); }
+  function replaceExt(name, ext) { var i = name.lastIndexOf('.'); return (i > 0 ? name.slice(0, i) : name) + ext; }
+
+  $('format').addEventListener('change', function () {
+    if (!outputTouched) {
+      var inp = $('infile').value.trim() || 'main.asm';
+      $('outfile').value = replaceExt(inp, $('format').value === 'bin' ? '.bin' : '.o');
+    }
+    refreshPreview();
+  });
+  $('outfile').addEventListener('input', function () { outputTouched = true; refreshPreview(); });
+  $('infile').addEventListener('input', function () { refreshPreview(); syncEditor(); });
+  $('extra').addEventListener('input', refreshPreview);
+
+  $('compileBtn').addEventListener('click', function () {
+    var fmt = $('format').value, out = $('outfile').value.trim() || 'main.o';
+    var res = runCmd(buildNasmCmd());
+    if (!hadError(res) && files.has(out)) {
+      lastOutput = out;
+      if (fmt === 'bin') {
+        $('linkBtn').disabled = true;
+        $('linkHint').textContent = 'Flat binary — nothing to link. It auto-downloaded; a copy is in Output files too.';
+        showRunNote(out, true);
+      } else {
+        $('linkBtn').disabled = false;
+        $('linkHint').textContent = 'Same wrapped style as step 1. Prefer typing it yourself? The terminal below takes full ld/gcc commands too.';
+        $('linkinputs').value = out;
+        refreshLinkPreview();
+      }
+      log('OK: ' + out + ' (' + files.get(out).length + ' bytes)');
+    }
+  });
+
+  function buildLinkCmd() {
+    var drv = $('linkdriver').value;
+    var inputs = $('linkinputs').value.trim() || 'main.o';
+    var out = $('linkoutput').value.trim() || 'program';
+    var flags = $('linkflags').value.trim();
+    return drv + (flags ? ' ' + flags : '') + ' ' + inputs + ' -o ' + out;
+  }
+  function refreshLinkPreview() { $('linkpreview').textContent = '$ ' + buildLinkCmd(); }
+  ['linkdriver', 'linkoutput', 'linkinputs', 'linkflags'].forEach(function (id) {
+    $(id).addEventListener('input', refreshLinkPreview);
+    $(id).addEventListener('change', refreshLinkPreview);
+  });
+  $('linkBtn').addEventListener('click', function () {
+    var res = runCmd(buildLinkCmd());
+    if (!hadError(res)) {
+      var out = $('linkoutput').value.trim() || 'program';
+      if (files.has(out)) { log('OK: ' + out + ' (' + files.get(out).length + ' bytes)'); showRunNote(out, false); }
+    }
+  });
+
+  function submitTerm() {
+    var v = $('termin').value;
+    if (!v.trim()) return;
+    history.push(v); histIdx = history.length;
+    runCmd(v);
+    $('termin').value = '';
+    store('term-history', JSON.stringify(history.slice(-50)));
+  }
+  $('runBtn').addEventListener('click', submitTerm);
+  $('termin').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { submitTerm(); }
+    else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (histIdx > 0) { histIdx--; $('termin').value = history[histIdx] || ''; }
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (histIdx < history.length - 1) { histIdx++; $('termin').value = history[histIdx] || ''; }
+      else { histIdx = history.length; $('termin').value = ''; }
+    }
+  });
+  $('clearBtn').addEventListener('click', function () { term.innerHTML = ''; });
+
+  var REGNAMES = new Set();
+  (function () {
+    ['rax','rcx','rdx','rbx','rsp','rbp','rsi','rdi','eax','ecx','edx','ebx','esp','ebp','esi','edi',
+     'ax','cx','dx','bx','sp','bp','si','di','al','cl','dl','bl','ah','ch','dh','bh','spl','bpl','sil','dil']
+      .forEach(function (r) { REGNAMES.add(r); });
+    for (var i = 8; i < 16; i++) { REGNAMES.add('r' + i); REGNAMES.add('r' + i + 'd'); REGNAMES.add('r' + i + 'w'); REGNAMES.add('r' + i + 'b'); }
+  })();
+  var DIRECTIVES = new Set(('section segment global extern db dw dd dq resb resw resd resq equ org bits align alignb times byte word dword qword ptr short near rel abs').split(' '));
+  var MNEMONICS = new Set(('mov movabs lea push pop add adc sub sbb cmp and or xor test inc dec shl shr sar sal rol ror rcl rcr mul imul div idiv neg not jmp call ret syscall sysenter int int3 into enter leave nop hlt cli sti cld std clc stc cmc pushf popf lahf sahf cpuid rdtsc wait xlat cbw cwde cdqe cwd cdq cqto movzx movsx movsxd bsf bsr popcnt bt bts btr btc bswap loop loope loopne jrcxz jecxz movsb movsw movsd movsq cmpsb cmpsw cmpsd cmpsq stosb stosw stosd stosq lodsb lodsw lodsd lodsq scasb scasw scasd scasq rep repe repne lock aaa aas daa das pusha popa').split(' '));
+  ['o','no','b','c','nae','ae','nb','nc','e','z','ne','nz','be','na','a','nbe','s','ns','p','pe','np','po','l','nge','ge','nl','le','ng','g','nle'].forEach(function (cc) {
+    MNEMONICS.add('j' + cc); MNEMONICS.add('set' + cc); MNEMONICS.add('cmov' + cc);
+  });
+  function escHtml(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function highlightLine(line) {
+    var out = '', i = 0;
+    while (i < line.length) {
+      var rest = line.slice(i), m, c = rest[0];
+      if (c === ';') { out += '<span class="tok-com">' + escHtml(rest) + '</span>'; break; }
+      if (c === '"' || c === "'" || c === '`') {
+        var j = 1;
+        while (j < rest.length && rest[j] !== c) { if (rest[j] === '\\') j++; j++; }
+        j = Math.min(rest.length, j + 1);
+        out += '<span class="tok-str">' + escHtml(rest.slice(0, j)) + '</span>';
+        i += j; continue;
+      }
+      if (c === '%' && (m = /^%[A-Za-z]+/.exec(rest))) { out += '<span class="tok-dir">' + escHtml(m[0]) + '</span>'; i += m[0].length; continue; }
+      if (/[A-Za-z_.$]/.test(c)) {
+        m = /^[A-Za-z_.$][A-Za-z0-9_.$]*/.exec(rest);
+        var w = m[0], lw = w.toLowerCase(), after = line.slice(i + w.length), nm;
+        var isColonlessLab = line.slice(0, i).trim() === '' && !REGNAMES.has(lw) && !DIRECTIVES.has(lw) && !MNEMONICS.has(lw) &&
+          (/^\s*(;|$)/.test(after) || ((nm = /^\s+([A-Za-z_.$][A-Za-z0-9_.$]*)/.exec(after)) && (DIRECTIVES.has(nm[1].toLowerCase()) || MNEMONICS.has(nm[1].toLowerCase()))));
+        if (line[i + w.length] === ':' || isColonlessLab) out += '<span class="tok-lab">' + escHtml(w) + '</span>';
+        else if (REGNAMES.has(lw)) out += '<span class="tok-reg">' + escHtml(w) + '</span>';
+        else if (DIRECTIVES.has(lw)) out += '<span class="tok-dir">' + escHtml(w) + '</span>';
+        else if (MNEMONICS.has(lw)) out += '<span class="tok-ins">' + escHtml(w) + '</span>';
+        else out += escHtml(w);
+        i += w.length; continue;
+      }
+      if (/[0-9]/.test(c) && (m = /^(0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|[0-9][0-9a-fA-F]*[hH]|[01]+[bB]|[0-7]+[oOqQ]|[0-9]+[dD]?)/.exec(rest))) {
+        out += '<span class="tok-num">' + escHtml(m[0]) + '</span>'; i += m[0].length; continue;
+      }
+      out += escHtml(c); i++;
+    }
+    return out;
+  }
+  function renderEditor() {
+    var lines = editor.value.split('\n');
+    var g = '';
+    for (var i = 1; i <= lines.length; i++) g += '<div>' + i + '</div>';
+    gutter.innerHTML = g;
+    $('highlightCode').innerHTML = lines.map(highlightLine).join('\n') + '\n​';
+  }
+  editor.addEventListener('input', function () {
+    renderEditor();
+    store('code', editor.value);
+    syncEditor();
+  });
+  editor.addEventListener('keydown', function (e) {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      var s = editor.selectionStart;
+      editor.value = editor.value.slice(0, s) + '\t' + editor.value.slice(editor.selectionEnd);
+      editor.selectionStart = editor.selectionEnd = s + 1;
+      editor.dispatchEvent(new Event('input'));
+    }
+  });
+
+  $('example').addEventListener('change', function () {
+    var v = $('example').value;
+    if (editor.value.trim() && editor.value !== EXAMPLES[currentExample]) {
+      if (!confirm('Replace the editor contents with this example? Your current code will be lost.')) {
+        $('example').value = currentExample;
+        return;
+      }
+    }
+    currentExample = v;
+    editor.value = EXAMPLES[v];
+    editor.dispatchEvent(new Event('input'));
+  });
+
+  // init
+  var saved = load('code');
+  editor.value = saved !== null && saved.trim() ? saved : HELLO;
+  if (saved !== null && saved.trim()) currentExample = 'custom';
+  var hist = load('term-history');
+  if (hist) { try { history = JSON.parse(hist) || []; } catch (e) { history = []; } }
+  histIdx = history.length;
+  renderEditor();
+  refreshPreview();
+  refreshLinkPreview();
+  syncEditor();
+  selectedFile = $('infile').value.trim() || 'main.asm';
+  renderExplorer();
+  log('NASM editor ready. Write code, press "Compile with NASM", then link it.');
+  log('In the terminal you can also type full commands yourself, e.g.:');
+  log('  nasm -f elf64 main.asm -o main.o');
+  log('  ld -o program main.o        (or: gcc -nostdlib -static -o program main.o)');
+  log('Type "help" for all commands.');
+})();
+</script>
+</body>
+</html>
