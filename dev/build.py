@@ -12,6 +12,6 @@ def lead_tabs(m):
 	return '\t' * tabs + (' ' * rem)
 
 opt = re.sub(r'^(?:    )+ *', lead_tabs, raw, flags=re.M)
-out = root / 'nasm-editor.html'
+out = root / 'index.html'
 out.write_text(opt, encoding='utf-8')
 print(f'Built {out.name}: {out.stat().st_size} bytes')

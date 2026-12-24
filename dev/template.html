@@ -1,4 +1,22 @@
 <!DOCTYPE html>
+<!--
+  NASM Editor — a single-file, offline x86-64 assembler & ELF linker playground.
+  Copyright (C) 2026 TheCookieGod64
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, version 3 of the License (GPL-3.0-only).
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See LICENSE for details.
+  SPDX-License-Identifier: GPL-3.0-only
+
+  Upstream inspirations/projects and their licenses:
+  - NASM (https://www.nasm.us/) — BSD-2-Clause, see LICENSE-NASM
+  - GNU Binutils / ld (https://sourceware.org/binutils/) — GPL-3.0-or-later
+  Upstream source code lives at those upstream projects; this website ships
+  no release assets, only this page plus its readable source under dev/.
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -270,7 +288,7 @@
           <li>Offline. Airplane mode. School PC from 2009. Still compiles. Still links. Still downloads.</li>
           <li>Your code never leaves your browser. Privacy: absolute. Server load: zero. Albert's datacenter: deeply jealous.</li>
           <li>Neon syntax highlighting, line numbers that actually line up, and a real terminal where you type real <span class="mono">ld</span>/<span class="mono">gcc</span> commands like a grown-up.</li>
-          <li>114 KB of pure neon truth that does the whole job while Albert is still waiting for his server to wake up.</li>
+          <li><span id="filesize">One</span> of pure neon truth that does the whole job while Albert is still waiting for his server to wake up.</li>
         </ul>
       </div>
     </div>
@@ -279,8 +297,9 @@
 </div>
 
 <footer>
-  <p><b>Running your program:</b> download it from “Output files”, then on Linux: <code>chmod +x program &amp;&amp; ./program</code> (elf32 needs 32-bit support enabled on the system). The <code>.o</code> and <code>bin</code> files are standard formats — you can also link/run them with the real <code>nasm</code>/<code>ld</code>/<code>gcc</code> on your own machine.</p>
+  <p><b>Running your program:</b> download it from the Explorer (↓), then on Linux: <code>chmod +x program &amp;&amp; ./program</code> (elf32 needs 32-bit support enabled on the system). The <code>.o</code> and <code>bin</code> files are standard formats — you can also link/run them with the real <code>nasm</code>/<code>ld</code>/<code>gcc</code> on your own machine.</p>
   <p><b>About the toolchain:</b> this page contains compact in-browser implementations of the NASM assembler, the GNU-style linker and the gcc link driver, so everything works offline in a single file with no server. A literal port of GCC + libc compiled to WebAssembly would be 50&nbsp;MB or more, so <code>gcc</code> here links with <code>-nostdlib</code> semantics (<code>_start</code> + syscalls, no libc). Supported NASM subset: <code>section/global/extern/equ/org/bits/align/times</code>, <code>db/dw/dd/dq</code>, <code>resb/resw/resd/resq</code>, and the common integer instructions (<code>mov, lea, push, pop, add, sub, cmp, xor, and, or, test, inc, dec, shl/shr/sar, mul, div, idiv, imul, jmp, jcc, call, ret, syscall, int, movzx/movsx, setcc, cmovcc</code>, string ops, …). Anything else gives a clear error with a line number.</p>
+  <p><b>License &amp; upstream:</b> Copyright © 2026 TheCookieGod64. This editor is free software under <a href="LICENSE">GPL-3.0-only</a> (SPDX: <code>GPL-3.0-only</code>); its readable source and build script are in <code>dev/</code>. Upstream projects: <a href="https://www.nasm.us/">NASM</a> (BSD-2-Clause, see <a href="LICENSE-NASM">LICENSE-NASM</a>) and <a href="https://sourceware.org/binutils/">GNU Binutils / ld</a> (GPL-3.0-or-later); their source code is available at those upstream projects. This is a website, so there are no release assets — the site is served straight from <code>index.html</code>.</p>
 </footer>
 
 <script>
@@ -720,6 +739,8 @@
   });
 
   // init
+  var fsEl = $('filesize');
+  if (fsEl) fsEl.textContent = Math.max(1, Math.round(document.documentElement.outerHTML.length / 1024)) + ' KB';
   var saved = load('code');
   editor.value = saved !== null && saved.trim() ? saved : HELLO;
   if (saved !== null && saved.trim()) currentExample = 'custom';
