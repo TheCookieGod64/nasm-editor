@@ -26,14 +26,15 @@ for tag in $(gh api "repos/$REPO/tags" --jq '.[].name'); do
   gh api -X DELETE "repos/$REPO/git/refs/tags/$tag"
 done
 
-# Serve index.html from main via GitHub Pages (idempotent).
+# Serve index.html from main via GitHub Pages (idempotent), with the custom domain.
 if ! gh api "repos/$REPO/pages" >/dev/null 2>&1; then
   gh api -X POST "repos/$REPO/pages" -f source.branch=main -f source.path=/
 fi
+gh api -X PUT "repos/$REPO/pages" -f cname="nasm.thecookiegod64.is-a.dev"
 
 if ! gh repo edit "$REPO" \
-  --description "Single-file offline NASM x86-64 assembler & ELF linker playground" \
-  --homepage "https://thecookiegod64.is-a.dev/nasm-editor/"; then
+  --description "Single-file offline NASM x86-64 assembler, linker & Unicorn WASM debugger" \
+  --homepage "https://nasm.thecookiegod64.is-a.dev/"; then
   echo "Note: could not update repo description/homepage (token needs Administration: Read and write); existing settings kept."
 fi
 
