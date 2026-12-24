@@ -119,16 +119,45 @@ var dbg = (function () {
     return true;
   }
 
+  function parseElfSymbols(bytes) {
+    var labels = new Map();
+    try {
+      var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      var shoff = Number(dv.getBigUint64(40, true)), shent = dv.getUint16(58, true), shnum = dv.getUint16(60, true);
+      for (var i = 0; i < shnum; i++) {
+        var o = shoff + i * shent;
+        if (dv.getUint32(o + 4, true) !== 2) continue; // SHT_SYMTAB
+        var strOff = Number(dv.getBigUint64(shoff + dv.getUint32(o + 40, true) * shent + 24, true));
+        var strSize = Number(dv.getBigUint64(shoff + dv.getUint32(o + 40, true) * shent + 32, true));
+        var symO = Number(dv.getBigUint64(o + 24, true)), symN = Math.floor(Number(dv.getBigUint64(o + 32, true)) / 24);
+        for (var j = 0; j < symN; j++) {
+          var so = symO + j * 24, nameOff = dv.getUint32(so, true), shndx = dv.getUint16(so + 6, true);
+          if (shndx === 0 || shndx >= 0xfff0 || nameOff >= strSize) continue;
+          var end = bytes.indexOf(0, strOff + nameOff);
+          if (end < 0) continue;
+          var nm = new TextDecoder().decode(bytes.subarray(strOff + nameOff, end));
+          if (nm && !labels.has(nm)) labels.set(nm, Number(dv.getBigUint64(so + 8, true)));
+        }
+      }
+    } catch (e) { /* optional debug symbols */ }
+    return labels;
+  }
+
   async function buildFromEditor() {
     syncEditor();
-    var a = core.assemble(editor.value, 'elf64');
-    if (!a.ok) { $('dbgStatus').textContent = 'Assemble error'; log('debugger: ' + a.errors.join('; '), 'err'); return false; }
-    var l = core.linkElf([{ name: 'dbg.o', bytes: a.bytes }], {});
-    if (!l.ok) { $('dbgStatus').textContent = 'Link error'; log('debugger: ' + l.errors.join('; '), 'err'); return false; }
-    lastElf = l.bytes;
-    files.set('debug.elf', l.bytes);
+    var name = $('infile').value.trim() || 'main.asm';
+    var objName = $('outfile').value.trim() || 'main.o';
+    var r1 = await runWasmTool('nasm -f elf64 ' + name + ' -o ' + objName, 'nasm');
+    if (hadError(r1)) {
+      $('dbgStatus').textContent = 'Assemble error (real NASM WASM)';
+      return false;
+    }
+    var exe = 'debug.elf';
+    var r2 = await runWasmTool('ld ' + objName + ' -o ' + exe, 'ld');
+    if (hadError(r2)) { $('dbgStatus').textContent = 'Link error (GNU ld WASM)'; return false; }
+    lastElf = files.get(exe);
     if (typeof renderExplorer === 'function') renderExplorer();
-    return await load(l.bytes, l.labels);
+    return await load(lastElf, parseElfSymbols(lastElf));
   }
 
   function nearestLabel(addr) {

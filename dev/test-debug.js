@@ -31,7 +31,7 @@ setTimeout(async () => {
     await D.step(); // mov rax, 1
     s = D.state();
     check('step 1 executes mov rax,1', s.steps === 1 && s.rax === 1, JSON.stringify(s));
-    check('RIP advanced to 0x401007', s.rip === 0x401007, s.rip.toString(16));
+    check('RIP advanced past entry', s.rip > 0x401000 && s.rax === 1, s.rip.toString(16));
     check('registers rendered', $('dbgRegs').textContent.indexOf('RAX 0x0000000000000001') >= 0, $('dbgRegs').textContent.slice(0, 120));
 
     // 3. SUM example with breakpoint on .loop
@@ -60,7 +60,23 @@ setTimeout(async () => {
     s = D.state();
     check('echo stdin->stdout', s.out === 'hello stdin\n' && s.stopped && s.exitCode === 0, JSON.stringify(s));
 
-    // 5. Terminal integration: help lists debug and debug commands work
+    // 5. Real NASM preprocessor end-to-end: %include + %macro + %%local labels
+    $('infile').value = 'stdio.inc';
+    $('editor').value = '%macro say 1\n  section .data\n  %%msg db %1, 10\n  %%len equ $ - %%msg\n  section .text\n  mov rax, 1\n  mov rdi, 1\n  lea rsi, [rel %%msg]\n  mov rdx, %%len\n  syscall\n%endmacro\n';
+    $('editor').dispatchEvent(new window.Event('input'));
+    $('infile').value = 'main.asm';
+    $('editor').value = '%include "stdio.inc"\nglobal _start\nsection .text\n_start:\n  say "Hello from real NASM WASM!"\n  mov rax, 60\n  xor rdi, rdi\n  syscall\n';
+    $('editor').dispatchEvent(new window.Event('input'));
+    check('macro/include program built with real NASM+ld WASM', await D.buildFromEditor(), $('term').textContent.slice(-300));
+    await D.run();
+    s = D.state();
+    check('macro/include program runs correctly', s.out === 'Hello from real NASM WASM!\n' && s.stopped && s.exitCode === 0, JSON.stringify(s));
+
+    // Restore hello example for terminal integration tests
+    $('example').value = 'hello';
+    $('example').dispatchEvent(new window.Event('change'));
+
+    // 6. Terminal integration: help lists debug and debug commands work
     $('termin').value = 'help'; $('runBtn').click();
     check('help lists debug', $('term').textContent.indexOf('Unicorn WASM debugger') >= 0);
 

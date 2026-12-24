@@ -1,11 +1,15 @@
 # NASM Editor
 
-A single-file, offline x86-64 NASM-style assembler, ELF linker, terminal **and Unicorn WASM debugger**.
+A single-file, offline x86-64 editor with **real NASM 3.02 + GNU ld 2.44 compiled to WebAssembly**, a terminal, and a **Unicorn Engine x86-64 WASM debugger**.
 Open `index.html` directly in a browser — even from a USB stick via `file://` on another PC — with no server, no CDN, no install and no network access.
+
+The WASM modules (and Unicorn) are embedded as base64 in `index.html` and instantiated from memory; there is no `fetch()`, no external `.wasm`, and no `<script src>` / `<link href>`.
+
+Full upstream NASM syntax works, including `%macro`, `%%` macro-local labels, `%include`, `%define`, `%if` / `%ifstr`, conditionals, `equ`, `times`, macros, and all supported output formats (`elf64`, `elf32`, `bin`, …). The workspace files are synchronized with each Emscripten virtual filesystem before every `nasm` / `ld` / `gcc` command, and all outputs are copied back into the Explorer.
 
 ## Debugger (Unicorn Engine WASM)
 
-Step 3 in the page loads the editor's code as `elf64`, links it, and runs the executable on a real x86-64 CPU emulator compiled to WebAssembly (embedded in `index.html` as self-contained JS+WASM, no `fetch()`):
+Step 3 assembles the editor's code with real NASM WASM (`-f elf64`), links it with real GNU ld WASM, and runs the resulting ELF on a real x86-64 CPU emulator compiled to WebAssembly:
 
 - **Load & Debug** — assemble + link + load into Unicorn (`debug.elf` also appears in the Explorer)
 - **Step** — execute one instruction, inspect registers / RIP bytes / stack / program output
@@ -16,22 +20,22 @@ Step 3 in the page loads the editor's code as `elf64`, links it, and runs the ex
 
 ## License
 
-- **Editor (`index.html`, `dev/`)**: Copyright (C) 2026 TheCookieGod64 — **GPL-2.0-only** (`SPDX-License-Identifier: GPL-2.0-only`), full text in [`LICENSE`](LICENSE). (GPL-2.0-only because the bundled Unicorn WASM core is GPL-2.0-only.)
+- **Editor (`index.html`, `dev/`)**: Copyright (C) 2026 TheCookieGod64 — **GPL-2.0-only** (`SPDX-License-Identifier: GPL-2.0-only`), full text in [`LICENSE`](LICENSE). (GPL-2.0-only because the bundled Unicorn WASM core is GPL-2.0-only. Each embedded upstream WASM program is invoked as a separate executable via its JS API.)
+- **NASM 3.02 WASM (`dev/toolchain/nasm.{js,wasm}`)**: **BSD-2-Clause**, upstream notice in [`LICENSE-NASM`](LICENSE-NASM), source at <https://www.nasm.us/>.
+- **GNU ld 2.44 WASM (`dev/toolchain/ld.{js,wasm}`)**: **GPL-3.0-or-later**, full text in [`LICENSE-LD`](LICENSE-LD), source at <https://sourceware.org/binutils/>.
 - **Unicorn Engine x86 WASM (`dev/unicorn_x86.js`)**: **GPL-2.0-only**, verbatim license and upstream source links in [`LICENSE-UNICORN`](LICENSE-UNICORN); upstream at <https://github.com/unicorn-engine/unicorn> and <https://github.com/AlexAltea/unicorn.js>.
-- **NASM** (upstream inspiration): **BSD-2-Clause**, verbatim upstream notice in [`LICENSE-NASM`](LICENSE-NASM), source at <https://www.nasm.us/>.
-- **GNU Binutils / ld** (upstream inspiration): **GPL-3.0-or-later**, source at <https://sourceware.org/binutils/>.
 
-The assembler, linker and gcc link driver are original compact in-browser implementations (not binary distributions of upstream NASM or GNU ld). Upstream sources are referenced above; this website ships no release assets and has no releases — `index.html` is the site.
+This website ships no release assets and has no releases — `index.html` is the site.
 
 ## Development
 
-`index.html` is generated from `dev/template.html`, `dev/nasm-core.js`, `dev/unicorn_x86.js` and `dev/debugger.js`:
+`index.html` is generated from `dev/template.html`, `dev/build.py`, `dev/toolchain/*`, `dev/unicorn_x86.js`, `dev/nasm-core.js`, `dev/toolchain-runner.js` and `dev/debugger.js`:
 
 ```sh
 python3 dev/build.py
 node dev/test-core.js
 node dev/test-ui.js       # requires jsdom
-node dev/test-debug.js    # requires jsdom; end-to-end Unicorn WASM tests
+node dev/test-debug.js    # requires jsdom; end-to-end NASM+ld+Unicorn WASM tests
 ```
 
 `dev/` is the readable Corresponding Source for `index.html`.

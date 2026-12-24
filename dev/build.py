@@ -1,11 +1,41 @@
 #!/usr/bin/env python3
-import pathlib, re
+import base64, json, pathlib, re
 
 root = pathlib.Path(__file__).resolve().parent.parent
 tpl = (root / 'dev' / 'template.html').read_text(encoding='utf-8')
+tc = root / 'dev' / 'toolchain'
+wasm_b64 = {
+    name: base64.b64encode((tc / name).read_bytes()).decode('ascii')
+    for name in ('nasm.wasm', 'ld.wasm')
+}
+def glue(name, wasm_name):
+  text = (tc / name).read_text(encoding='utf-8')
+  if text.startswith('#!'):
+    text = text.split('\n', 1)[1]
+  old = 'async function instantiateArrayBuffer(binaryFile,imports){try{var binary=await getWasmBinary(binaryFile);var instance=await WebAssembly.instantiate(binary,imports);return instance}'
+  new = 'async function instantiateArrayBuffer(binaryFile,imports){try{var binary=Module["wasmBinary"]||await getWasmBinary(binaryFile);var instance=await WebAssembly.instantiate(Module["wasmModule"]||binary,imports);return instance}'
+  assert old in text, 'instantiate pattern not found in ' + name
+  text = text.replace(old, new)
+  old2 = 'var thisProgram="./this.program";'
+  new2 = 'var thisProgram=Module["programName"]||"./this.program";'
+  assert old2 in text, 'thisProgram pattern not found in ' + name
+  text = text.replace(old2, new2)
+  old3 = 'return instantiateArrayBuffer(binaryFile,imports)}function getWasmImports'
+  new3 = 'var __r=await instantiateArrayBuffer(binaryFile,imports);return __r.instance?__r:{module:Module["wasmBinary"],instance:__r}}function getWasmImports'
+  assert old3 in text, 'instantiateAsync return pattern not found in ' + name
+  text = text.replace(old3, new3)
+  old4 = 'async function instantiateAsync(binary,binaryFile,imports){if(!binary&&!ENVIRONMENT_IS_NODE)try{'
+  new4 = 'async function instantiateAsync(binary,binaryFile,imports){if(!binary&&!ENVIRONMENT_IS_NODE&&!Module["wasmBinary"])try{'
+  assert old4 in text, 'instantiateAsync fetch pattern not found in ' + name
+  return text.replace(old4, new4)
+
 parts = {
+    '/*__WASM_B64__*/': 'var WASM_B64 = ' + json.dumps(wasm_b64, separators=(',', ':')) + ';',
+    '/*__NASM_EM__*/': glue('nasm.js', 'nasm.wasm'),
+    '/*__LD_EM__*/': glue('ld.js', 'ld.wasm'),
     '/*__UNICORN_CORE__*/': (root / 'dev' / 'unicorn_x86.js').read_text(encoding='utf-8'),
     '/*__NASM_CORE__*/': (root / 'dev' / 'nasm-core.js').read_text(encoding='utf-8'),
+    '/*__TOOLCHAIN_RUNNER__*/': (root / 'dev' / 'toolchain-runner.js').read_text(encoding='utf-8'),
     '/*__DEBUGGER__*/': (root / 'dev' / 'debugger.js').read_text(encoding='utf-8'),
 }
 raw = tpl

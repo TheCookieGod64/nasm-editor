@@ -11,11 +11,11 @@
   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See LICENSE for details.
   SPDX-License-Identifier: GPL-2.0-only
 
-  Bundled / upstream components and their licenses:
+  Bundled upstream WASM modules and their licenses:
+  - NASM 3.02 (https://www.nasm.us/) — BSD-2-Clause, see LICENSE-NASM
+  - GNU ld 2.44 / Binutils (https://sourceware.org/binutils/) — GPL-3.0-or-later, see LICENSE-LD
   - Unicorn Engine x86 WASM (https://github.com/unicorn-engine/unicorn and
     https://github.com/AlexAltea/unicorn.js) — GPL-2.0-only, see LICENSE-UNICORN
-  - NASM (https://www.nasm.us/) — BSD-2-Clause, see LICENSE-NASM
-  - GNU Binutils / ld (https://sourceware.org/binutils/) — GPL-3.0-or-later
   Upstream source code lives at those upstream projects; this website ships
   no release assets, only this page plus its readable source under dev/.
 -->
@@ -336,7 +336,7 @@
           <li>Offline. Airplane mode. School PC from 2009. Still compiles. Still links. Still downloads. Still debugs.</li>
           <li>Your code never leaves your browser. Privacy: absolute. Server load: zero. Albert's datacenter: deeply jealous.</li>
           <li>Neon syntax highlighting, line numbers that actually line up, and a real terminal where you type real <span class="mono">nasm</span>/<span class="mono">ld</span>/<span class="mono">gcc</span>/<span class="mono">debug</span> commands like a grown-up.</li>
-          <li>About a megabyte of pure neon truth — assembler, linker and a real CPU debugger in a single file — while Albert is still waiting for his server to wake up.</li>
+          <li>A few megabytes of pure neon truth — real NASM, real GNU ld and a real CPU debugger in a single file — while Albert is still waiting for his server to wake up.</li>
         </ul>
       </div>
     </div>
@@ -346,10 +346,19 @@
 
 <footer>
   <p><b>Running your program:</b> download it from the Explorer (↓), then on Linux: <code>chmod +x program &amp;&amp; ./program</code> (elf32 needs 32-bit support enabled on the system). The <code>.o</code> and <code>bin</code> files are standard formats — you can also link/run them with the real <code>nasm</code>/<code>ld</code>/<code>gcc</code> on your own machine.</p>
-  <p><b>About the toolchain:</b> this page contains compact in-browser implementations of the NASM assembler, the GNU-style linker and the gcc link driver, so everything works offline in a single file with no server. A literal port of GCC + libc compiled to WebAssembly would be 50&nbsp;MB or more, so <code>gcc</code> here links with <code>-nostdlib</code> semantics (<code>_start</code> + syscalls, no libc). Supported NASM subset: <code>section/global/extern/equ/org/bits/align/times</code>, <code>db/dw/dd/dq</code>, <code>resb/resw/resd/resq</code>, and the common integer instructions (<code>mov, lea, push, pop, add, sub, cmp, xor, and, or, test, inc, dec, shl/shr/sar, mul, div, idiv, imul, jmp, jcc, call, ret, syscall, int, movzx/movsx, setcc, cmovcc</code>, string ops, …). Anything else gives a clear error with a line number. For debugging, a real x86-64 Unicorn Engine CPU emulator is embedded as WebAssembly, so you can single-step, set breakpoints and inspect registers/stack/syscalls offline.</p>
-  <p><b>License &amp; upstream:</b> Copyright © 2026 TheCookieGod64. This editor is free software under <a href="LICENSE">GPL-2.0-only</a> (SPDX: <code>GPL-2.0-only</code>); its readable source and build script are in <code>dev/</code>. It embeds the <a href="https://github.com/unicorn-engine/unicorn">Unicorn Engine</a> x86-64 CPU emulator compiled to WebAssembly (GPL-2.0-only, see <a href="LICENSE-UNICORN">LICENSE-UNICORN</a>); upstream sources: <a href="https://github.com/AlexAltea/unicorn.js">unicorn.js</a> and <a href="https://github.com/unicorn-engine/unicorn">unicorn</a>. NASM (<a href="https://www.nasm.us/">nasm.us</a>, BSD-2-Clause, see <a href="LICENSE-NASM">LICENSE-NASM</a>) and GNU Binutils / ld (<a href="https://sourceware.org/binutils/">sourceware.org</a>, GPL-3.0-or-later) are credited as upstream inspirations. This is a website, so there are no release assets — the site is served straight from <code>index.html</code>.</p>
+  <p><b>About the toolchain:</b> real <b>NASM 3.02</b> and <b>GNU ld 2.44</b> are embedded as WebAssembly (base64, instantiated from memory — no <code>fetch()</code>, so everything works offline straight from <code>index.html</code> on a USB stick). Full NASM syntax works: <code>%macro</code>, <code>%%</code> macro-local labels, <code>%include</code>, <code>%define</code>, <code>%if</code>/<code>%ifstr</code>, macros and all formats. <code>gcc</code> acts as a link driver with <code>-nostdlib</code> semantics (<code>_start</code> + syscalls, no libc). For debugging, a real x86-64 <b>Unicorn Engine</b> CPU emulator is embedded as WebAssembly: single-step, breakpoints, registers, stack and syscalls.</p>
+  <p><b>License &amp; upstream:</b> Copyright © 2026 TheCookieGod64. This editor's own code is <a href="LICENSE">GPL-2.0-only</a> (SPDX: <code>GPL-2.0-only</code>); its readable source and build script are in <code>dev/</code>. Bundled upstream WASM modules run as separate programs via their JS APIs, with their upstream sources available at: <a href="https://www.nasm.us/">NASM 3.02</a> (BSD-2-Clause, <a href="LICENSE-NASM">LICENSE-NASM</a>), <a href="https://sourceware.org/binutils/">GNU ld 2.44</a> (GPL-3.0-or-later, <a href="LICENSE-LD">LICENSE-LD</a>) and <a href="https://github.com/unicorn-engine/unicorn">Unicorn Engine</a> (GPL-2.0-only, <a href="LICENSE-UNICORN">LICENSE-UNICORN</a>; JS/WASM port at <a href="https://github.com/AlexAltea/unicorn.js">unicorn.js</a>). This is a website, so there are no release assets — the site is served straight from <code>index.html</code>.</p>
 </footer>
 
+<script>
+/*__WASM_B64__*/
+</script>
+<script>
+/*__NASM_EM__*/
+</script>
+<script>
+/*__LD_EM__*/
+</script>
 <script>
 /*__UNICORN_CORE__*/
 </script>
@@ -475,13 +484,15 @@
     term.appendChild(span);
     term.scrollTop = term.scrollHeight;
   }
-  function runCmd(line) {
+  async function runCmd(line) {
     if (!line.trim()) return { lines: [] };
     log('$ ' + line, 'cmd');
     syncEditor();
-    if (/^\s*debug(?:\s|$)/.test(line)) {
-      dbg.command(line).then(function (res) { afterCmd(line, res); });
-      return { lines: [], pending: true };
+    if (/^\s*debug(?:\s|$)/.test(line)) return afterCmd(line, await dbg.command(line));
+    var tool = /^\s*(nasm|ld|gcc)(?:\s|$)/.exec(line);
+    if (tool) {
+      var t = tool[1] === 'gcc' ? 'ld' : tool[1];
+      return afterCmd(line, await runWasmTool(t === 'ld' && tool[1] === 'gcc' ? gccToLd(line) : line, t));
     }
     return afterCmd(line, core.execCommand(line, { files: files }));
   }
@@ -660,9 +671,9 @@
   $('infile').addEventListener('input', function () { refreshPreview(); syncEditor(); });
   $('extra').addEventListener('input', refreshPreview);
 
-  $('compileBtn').addEventListener('click', function () {
+  $('compileBtn').addEventListener('click', async function () {
     var fmt = $('format').value, out = $('outfile').value.trim() || 'main.o';
-    var res = runCmd(buildNasmCmd());
+    var res = await runCmd(buildNasmCmd());
     if (!hadError(res) && files.has(out)) {
       lastOutput = out;
       if (fmt === 'bin') {
@@ -671,7 +682,7 @@
         showRunNote(out, true);
       } else {
         $('linkBtn').disabled = false;
-        $('linkHint').textContent = 'Same wrapped style as step 1. Prefer typing it yourself? The terminal below takes full ld/gcc commands too.';
+        $('linkHint').textContent = 'Real GNU ld 2.44 WASM. Prefer typing it yourself? The terminal below takes full ld/gcc commands too.';
         $('linkinputs').value = out;
         refreshLinkPreview();
       }
@@ -691,8 +702,8 @@
     $(id).addEventListener('input', refreshLinkPreview);
     $(id).addEventListener('change', refreshLinkPreview);
   });
-  $('linkBtn').addEventListener('click', function () {
-    var res = runCmd(buildLinkCmd());
+  $('linkBtn').addEventListener('click', async function () {
+    var res = await runCmd(buildLinkCmd());
     if (!hadError(res)) {
       var out = $('linkoutput').value.trim() || 'program';
       if (files.has(out)) { log('OK: ' + out + ' (' + files.get(out).length + ' bytes)'); showRunNote(out, false); }
@@ -703,7 +714,7 @@
     var v = $('termin').value;
     if (!v.trim()) return;
     history.push(v); histIdx = history.length;
-    runCmd(v);
+    runCmd(v).catch(function (e) { log('error: ' + (e && e.message ? e.message : e), 'err'); });
     $('termin').value = '';
     store('term-history', JSON.stringify(history.slice(-50)));
   }
@@ -746,7 +757,10 @@
         out += '<span class="tok-str">' + escHtml(rest.slice(0, j)) + '</span>';
         i += j; continue;
       }
-      if (c === '%' && (m = /^%[A-Za-z]+/.exec(rest))) { out += '<span class="tok-dir">' + escHtml(m[0]) + '</span>'; i += m[0].length; continue; }
+      if (c === '%' && (m = /^(?:%%[A-Za-z_.$][\w.$]*|%[0-9]|%[A-Za-z_][\w]*)/.exec(rest))) {
+        var cls = m[0].slice(0, 2) === '%%' ? 'tok-lab' : 'tok-dir';
+        out += '<span class="' + cls + '">' + escHtml(m[0]) + '</span>'; i += m[0].length; continue;
+      }
       if (/[A-Za-z_.$]/.test(c)) {
         m = /^[A-Za-z_.$][A-Za-z0-9_.$]*/.exec(rest);
         var w = m[0], lw = w.toLowerCase(), after = line.slice(i + w.length), nm;
@@ -800,6 +814,8 @@
     editor.value = EXAMPLES[v];
     editor.dispatchEvent(new Event('input'));
   });
+
+/*__TOOLCHAIN_RUNNER__*/
 
 /*__DEBUGGER__*/
 
