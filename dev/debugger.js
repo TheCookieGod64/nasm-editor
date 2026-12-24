@@ -149,12 +149,12 @@ var dbg = (function () {
     var objName = $('outfile').value.trim() || 'main.o';
     var r1 = await runWasmTool('nasm -f elf64 ' + name + ' -o ' + objName, 'nasm');
     if (hadError(r1)) {
-      $('dbgStatus').textContent = 'Assemble error (real NASM WASM)';
+      $('dbgStatus').textContent = 'Assemble error';
       return false;
     }
     var exe = 'debug.elf';
     var r2 = await runWasmTool('ld ' + objName + ' -o ' + exe, 'ld');
-    if (hadError(r2)) { $('dbgStatus').textContent = 'Link error (GNU ld WASM)'; return false; }
+    if (hadError(r2)) { $('dbgStatus').textContent = 'Link error'; return false; }
     lastElf = files.get(exe);
     if (typeof renderExplorer === 'function') renderExplorer();
     return await load(lastElf, parseElfSymbols(lastElf));

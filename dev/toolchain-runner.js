@@ -1,4 +1,4 @@
-/* ---------------- real upstream NASM 3.02 + GNU ld 2.44 (WASM) ---------------- */
+/* ---------------- embedded NASM + ld WASM runner ---------------- */
 var wasmModules = { nasm: null, ld: null };
 var activeToolLines = [];
 function commandArgs(line) {

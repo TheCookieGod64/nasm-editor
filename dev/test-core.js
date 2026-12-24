@@ -39,7 +39,7 @@ check('pwd works', r.lines[0].t === '/');
 r = run('clear', files);
 check('clear flag set', r.clear === true);
 r = run('help', files);
-check('help mentions real NASM and debugger', r.lines.some(l => /NASM 3\.02 WASM/.test(l.t)) && r.lines.some(l => /Unicorn WASM debugger/.test(l.t)));
+check('help mentions nasm, ld and debugger', r.lines.some(l => /nasm -f elf64/.test(l.t)) && r.lines.some(l => /Unicorn WASM debugger/.test(l.t)));
 r = run('frobnicate', files);
 check('unknown command errors', r.lines[0].err && /command not found/.test(r.lines[0].t));
 

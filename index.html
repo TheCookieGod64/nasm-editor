@@ -337,7 +337,7 @@
 		  <li>Offline. Airplane mode. School PC from 2009. Still compiles. Still links. Still downloads. Still debugs.</li>
 		  <li>Your code never leaves your browser. Privacy: absolute. Server load: zero. Albert's datacenter: deeply jealous.</li>
 		  <li>Neon syntax highlighting, line numbers that actually line up, and a real terminal where you type real <span class="mono">nasm</span>/<span class="mono">ld</span>/<span class="mono">gcc</span>/<span class="mono">debug</span> commands like a grown-up.</li>
-		  <li>A few megabytes of pure neon truth — real NASM, real GNU ld and a real CPU debugger in a single file — while Albert is still waiting for his server to wake up.</li>
+		  <li>A few megabytes of pure neon truth — assembler, linker and a real CPU debugger in a single file — while Albert is still waiting for his server to wake up.</li>
 		</ul>
 	  </div>
 	</div>
@@ -347,8 +347,7 @@
 
 <footer>
   <p><b>Running your program:</b> download it from the Explorer (↓), then on Linux: <code>chmod +x program &amp;&amp; ./program</code> (elf32 needs 32-bit support enabled on the system). The <code>.o</code> and <code>bin</code> files are standard formats — you can also link/run them with the real <code>nasm</code>/<code>ld</code>/<code>gcc</code> on your own machine.</p>
-  <p><b>About the toolchain:</b> real <b>NASM 3.02</b> and <b>GNU ld 2.44</b> are embedded as WebAssembly (base64, instantiated from memory — no <code>fetch()</code>, so everything works offline straight from <code>index.html</code> on a USB stick). Full NASM syntax works: <code>%macro</code>, <code>%%</code> macro-local labels, <code>%include</code>, <code>%define</code>, <code>%if</code>/<code>%ifstr</code>, macros and all formats. <code>gcc</code> acts as a link driver with <code>-nostdlib</code> semantics (<code>_start</code> + syscalls, no libc). For debugging, a real x86-64 <b>Unicorn Engine</b> CPU emulator is embedded as WebAssembly: single-step, breakpoints, registers, stack and syscalls.</p>
-  <p><b>License &amp; upstream:</b> Copyright © 2026 TheCookieGod64. This editor's own code is <a href="LICENSE">GPL-2.0-only</a> (SPDX: <code>GPL-2.0-only</code>); its readable source and build script are in <code>dev/</code>. Bundled upstream WASM modules run as separate programs via their JS APIs, with their upstream sources available at: <a href="https://www.nasm.us/">NASM 3.02</a> (BSD-2-Clause, <a href="LICENSE-NASM">LICENSE-NASM</a>), <a href="https://sourceware.org/binutils/">GNU ld 2.44</a> (GPL-3.0-or-later, <a href="LICENSE-LD">LICENSE-LD</a>) and <a href="https://github.com/unicorn-engine/unicorn">Unicorn Engine</a> (GPL-2.0-only, <a href="LICENSE-UNICORN">LICENSE-UNICORN</a>; JS/WASM port at <a href="https://github.com/AlexAltea/unicorn.js">unicorn.js</a>). This is a website, so there are no release assets — the site is served straight from <code>index.html</code>.</p>
+  <p><b>License &amp; upstream:</b> Copyright © 2026 TheCookieGod64 — <a href="LICENSE">GPL-2.0-only</a>; source in <code>dev/</code>. Upstream: <a href="https://www.nasm.us/">NASM</a> (BSD-2-Clause, <a href="LICENSE-NASM">LICENSE-NASM</a>), <a href="https://sourceware.org/binutils/">GNU ld</a> (GPL-3.0-or-later, <a href="LICENSE-LD">LICENSE-LD</a>), <a href="https://github.com/unicorn-engine/unicorn">Unicorn Engine</a> (GPL-2.0-only, <a href="LICENSE-UNICORN">LICENSE-UNICORN</a>). No releases — <code>index.html</code> is the site.</p>
 </footer>
 
 <script>
@@ -373,8 +372,7 @@ var MUnicorn=(()=>{var _scriptName=globalThis.document?.currentScript?.src;retur
 
 </script>
 <script>
-/* ---------------- terminal shell helpers (no assembler/linker here:
-   nasm, ld, gcc and the Unicorn debugger are real embedded WASM programs) ---------------- */
+/* ---------------- terminal shell helpers ---------------- */
 (function (global) {
   'use strict';
   function fromU8(b) { return new TextDecoder().decode(b); }
@@ -441,8 +439,8 @@ var MUnicorn=(()=>{var _scriptName=globalThis.document?.currentScript?.src;retur
 	  }
 	  if (cmd === 'help') {
 		['Commands you can type here:',
-		 '  nasm -f elf64 main.asm -o main.o   assemble with real NASM 3.02 WASM (full preprocessor)',
-		 '  ld -o program main.o               link with real GNU ld 2.44 WASM',
+		 '  nasm -f elf64 main.asm -o main.o   assemble (formats: elf64, elf32, bin)',
+		 '  ld -o program main.o               link objects into an executable',
 		 '  gcc -nostdlib -o program main.o    link via the gcc driver (no libc in browser)',
 		 '  debug [start|step|run|stop|bp .loop|clear|reset|status]  Unicorn WASM debugger',
 		 '  ls | cat file | rm file | hexdump file | file file | echo ... | clear',
@@ -779,7 +777,7 @@ var MUnicorn=(()=>{var _scriptName=globalThis.document?.currentScript?.src;retur
 		showRunNote(out, true);
 	  } else {
 		$('linkBtn').disabled = false;
-		$('linkHint').textContent = 'Real GNU ld 2.44 WASM. Prefer typing it yourself? The terminal below takes full ld/gcc commands too.';
+		$('linkHint').textContent = 'Same wrapped style as step 1. Prefer typing it yourself? The terminal below takes full ld/gcc commands too.';
 		$('linkinputs').value = out;
 		refreshLinkPreview();
 	  }
@@ -912,7 +910,7 @@ var MUnicorn=(()=>{var _scriptName=globalThis.document?.currentScript?.src;retur
 	editor.dispatchEvent(new Event('input'));
   });
 
-/* ---------------- real upstream NASM 3.02 + GNU ld 2.44 (WASM) ---------------- */
+/* ---------------- embedded NASM + ld WASM runner ---------------- */
 var wasmModules = { nasm: null, ld: null };
 var activeToolLines = [];
 function commandArgs(line) {
@@ -1142,12 +1140,12 @@ var dbg = (function () {
 	var objName = $('outfile').value.trim() || 'main.o';
 	var r1 = await runWasmTool('nasm -f elf64 ' + name + ' -o ' + objName, 'nasm');
 	if (hadError(r1)) {
-	  $('dbgStatus').textContent = 'Assemble error (real NASM WASM)';
+	  $('dbgStatus').textContent = 'Assemble error';
 	  return false;
 	}
 	var exe = 'debug.elf';
 	var r2 = await runWasmTool('ld ' + objName + ' -o ' + exe, 'ld');
-	if (hadError(r2)) { $('dbgStatus').textContent = 'Link error (GNU ld WASM)'; return false; }
+	if (hadError(r2)) { $('dbgStatus').textContent = 'Link error'; return false; }
 	lastElf = files.get(exe);
 	if (typeof renderExplorer === 'function') renderExplorer();
 	return await load(lastElf, parseElfSymbols(lastElf));

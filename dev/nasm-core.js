@@ -1,5 +1,4 @@
-/* ---------------- terminal shell helpers (no assembler/linker here:
-   nasm, ld, gcc and the Unicorn debugger are real embedded WASM programs) ---------------- */
+/* ---------------- terminal shell helpers ---------------- */
 (function (global) {
   'use strict';
   function fromU8(b) { return new TextDecoder().decode(b); }
@@ -66,8 +65,8 @@
       }
       if (cmd === 'help') {
         ['Commands you can type here:',
-         '  nasm -f elf64 main.asm -o main.o   assemble with real NASM 3.02 WASM (full preprocessor)',
-         '  ld -o program main.o               link with real GNU ld 2.44 WASM',
+         '  nasm -f elf64 main.asm -o main.o   assemble (formats: elf64, elf32, bin)',
+         '  ld -o program main.o               link objects into an executable',
          '  gcc -nostdlib -o program main.o    link via the gcc driver (no libc in browser)',
          '  debug [start|step|run|stop|bp .loop|clear|reset|status]  Unicorn WASM debugger',
          '  ls | cat file | rm file | hexdump file | file file | echo ... | clear',
