@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # Publish this website: push main, remove all releases/tags (not needed for a
 # static website; upstream source lives at the upstream projects), enable Pages.
+#
+# Fine-grained PAT permissions needed:
+#   Contents:      Read and write  (push, releases, tags)
+#   Administration: Read and write (repo description/homepage, first-time Pages)
+#   Pages:         Read and write  (only when creating the Pages site for the first time)
+#   Metadata:      Read-only       (automatic)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO="TheCookieGod64/nasm-editor"
@@ -25,8 +31,10 @@ if ! gh api "repos/$REPO/pages" >/dev/null 2>&1; then
   gh api -X POST "repos/$REPO/pages" -f source.branch=main -f source.path=/
 fi
 
-gh repo edit "$REPO" \
+if ! gh repo edit "$REPO" \
   --description "Single-file offline NASM x86-64 assembler & ELF linker playground" \
-  --homepage "https://thecookiegod64.github.io/nasm-editor/"
+  --homepage "https://thecookiegod64.github.io/nasm-editor/"; then
+  echo "Note: could not update repo description/homepage (token needs Administration: Read and write); existing settings kept."
+fi
 
 echo "Done: releases/tags removed, Pages enabled."
