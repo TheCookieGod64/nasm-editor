@@ -33,7 +33,7 @@ fi
 
 if ! gh repo edit "$REPO" \
   --description "Single-file offline NASM x86-64 assembler & ELF linker playground" \
-  --homepage "https://thecookiegod64.github.io/nasm-editor/"; then
+  --homepage "https://thecookiegod64.is-a.dev/nasm-editor/"; then
   echo "Note: could not update repo description/homepage (token needs Administration: Read and write); existing settings kept."
 fi
 
