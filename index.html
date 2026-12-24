@@ -265,7 +265,7 @@
 
 	<div class="card">
 	  <h2><span class="step">3</span>Debug with Unicorn WASM</h2>
-	  <p class="hint">Real x86-64 CPU emulation in WebAssembly — single-step, breakpoints, registers, stack and syscalls, 100% offline.</p>
+	  <p class="hint">Real x86-64 CPU emulation in WebAssembly — single-step, breakpoints, registers, stack and syscalls, 100% offline. You can also drive it from the terminal with <span class="mono">debug</span>.</p>
 	  <div class="dbg-status mono" id="dbgStatus">Idle — press "Load &amp; Debug" to load the editor's code.</div>
 	  <div class="dbg-row">
 		<button id="loadDbgBtn">Load &amp; Debug</button>
@@ -298,7 +298,7 @@
 
 <div class="termwrap">
   <div class="card" style="margin-bottom:0">
-	<h2>Terminal <span style="font-weight:400;color:#6b7280;font-size:12px">— nasm / ld / gcc and a few shell basics. Type <span class="mono">help</span> for the list.</span></h2>
+	<h2>Terminal <span style="font-weight:400;color:#6b7280;font-size:12px">— nasm / ld / gcc / debug and a few shell basics. Type <span class="mono">help</span> for the list.</span></h2>
 	<pre id="term"></pre>
 	<div class="termin">
 	  <span class="prompt mono">$</span>
@@ -329,13 +329,14 @@
 	  <div class="roast-col roast-good">
 		<h3>✓ this one html file</h3>
 		<ul>
-		  <li>One file. Double-click it. Done. No server, no queue, no spinner of death.</li>
+		  <li>One file. Double-click it — even straight off a USB stick. No server, no queue, no spinner of death.</li>
 		  <li>Click <b>COMPILE WITH NASM</b> in hot-pink neon like you're firing up a 1994 arcade cabinet.</li>
 		  <li>Click <b>LINK</b> and a <b>real binary auto-downloads</b> to your machine. Not a screenshot. A file. That runs. Verified against real GNU ld.</li>
-		  <li>Offline. Airplane mode. School PC from 2009. Still compiles. Still links. Still downloads.</li>
+		  <li>Step through real x86-64 machine code with an embedded <b>Unicorn WASM CPU debugger</b> — single-step, breakpoints, registers, stack and syscalls, all offline.</li>
+		  <li>Offline. Airplane mode. School PC from 2009. Still compiles. Still links. Still downloads. Still debugs.</li>
 		  <li>Your code never leaves your browser. Privacy: absolute. Server load: zero. Albert's datacenter: deeply jealous.</li>
-		  <li>Neon syntax highlighting, line numbers that actually line up, and a real terminal where you type real <span class="mono">ld</span>/<span class="mono">gcc</span> commands like a grown-up.</li>
-		  <li><span id="filesize">One</span> of pure neon truth that does the whole job while Albert is still waiting for his server to wake up.</li>
+		  <li>Neon syntax highlighting, line numbers that actually line up, and a real terminal where you type real <span class="mono">nasm</span>/<span class="mono">ld</span>/<span class="mono">gcc</span>/<span class="mono">debug</span> commands like a grown-up.</li>
+		  <li>About a megabyte of pure neon truth — assembler, linker and a real CPU debugger in a single file — while Albert is still waiting for his server to wake up.</li>
 		</ul>
 	  </div>
 	</div>
@@ -345,7 +346,7 @@
 
 <footer>
   <p><b>Running your program:</b> download it from the Explorer (↓), then on Linux: <code>chmod +x program &amp;&amp; ./program</code> (elf32 needs 32-bit support enabled on the system). The <code>.o</code> and <code>bin</code> files are standard formats — you can also link/run them with the real <code>nasm</code>/<code>ld</code>/<code>gcc</code> on your own machine.</p>
-  <p><b>About the toolchain:</b> this page contains compact in-browser implementations of the NASM assembler, the GNU-style linker and the gcc link driver, so everything works offline in a single file with no server. A literal port of GCC + libc compiled to WebAssembly would be 50&nbsp;MB or more, so <code>gcc</code> here links with <code>-nostdlib</code> semantics (<code>_start</code> + syscalls, no libc). Supported NASM subset: <code>section/global/extern/equ/org/bits/align/times</code>, <code>db/dw/dd/dq</code>, <code>resb/resw/resd/resq</code>, and the common integer instructions (<code>mov, lea, push, pop, add, sub, cmp, xor, and, or, test, inc, dec, shl/shr/sar, mul, div, idiv, imul, jmp, jcc, call, ret, syscall, int, movzx/movsx, setcc, cmovcc</code>, string ops, …). Anything else gives a clear error with a line number.</p>
+  <p><b>About the toolchain:</b> this page contains compact in-browser implementations of the NASM assembler, the GNU-style linker and the gcc link driver, so everything works offline in a single file with no server. A literal port of GCC + libc compiled to WebAssembly would be 50&nbsp;MB or more, so <code>gcc</code> here links with <code>-nostdlib</code> semantics (<code>_start</code> + syscalls, no libc). Supported NASM subset: <code>section/global/extern/equ/org/bits/align/times</code>, <code>db/dw/dd/dq</code>, <code>resb/resw/resd/resq</code>, and the common integer instructions (<code>mov, lea, push, pop, add, sub, cmp, xor, and, or, test, inc, dec, shl/shr/sar, mul, div, idiv, imul, jmp, jcc, call, ret, syscall, int, movzx/movsx, setcc, cmovcc</code>, string ops, …). Anything else gives a clear error with a line number. For debugging, a real x86-64 Unicorn Engine CPU emulator is embedded as WebAssembly, so you can single-step, set breakpoints and inspect registers/stack/syscalls offline.</p>
   <p><b>License &amp; upstream:</b> Copyright © 2026 TheCookieGod64. This editor is free software under <a href="LICENSE">GPL-2.0-only</a> (SPDX: <code>GPL-2.0-only</code>); its readable source and build script are in <code>dev/</code>. It embeds the <a href="https://github.com/unicorn-engine/unicorn">Unicorn Engine</a> x86-64 CPU emulator compiled to WebAssembly (GPL-2.0-only, see <a href="LICENSE-UNICORN">LICENSE-UNICORN</a>); upstream sources: <a href="https://github.com/AlexAltea/unicorn.js">unicorn.js</a> and <a href="https://github.com/unicorn-engine/unicorn">unicorn</a>. NASM (<a href="https://www.nasm.us/">nasm.us</a>, BSD-2-Clause, see <a href="LICENSE-NASM">LICENSE-NASM</a>) and GNU Binutils / ld (<a href="https://sourceware.org/binutils/">sourceware.org</a>, GPL-3.0-or-later) are credited as upstream inspirations. This is a website, so there are no release assets — the site is served straight from <code>index.html</code>.</p>
 </footer>
 
@@ -1963,11 +1964,12 @@ function execCommand(line, env) {
 	   '  nasm -f elf64 main.asm -o main.o   assemble (formats: elf64, elf32, bin)',
 	   '  ld -o program main.o               link objects into an executable',
 	   '  gcc -nostdlib -o program main.o    link via the gcc driver (no libc in browser)',
+	   '  debug [start|step|run|stop|bp .loop|clear|reset|status]  Unicorn WASM debugger',
 	   '  ls | cat file | rm file | hexdump file | file file | echo ... | clear',
 	  ].forEach(l => say(l));
 	  return { lines };
 	}
-	say('bash: ' + cmd + ': command not found (try: nasm, ld, gcc, ls, cat, hexdump, file, rm, echo, clear, help)', true);
+	say('bash: ' + cmd + ': command not found (try: nasm, ld, gcc, debug, ls, cat, hexdump, file, rm, echo, clear, help)', true);
 	return { lines };
   } catch (e) {
 	say('error: ' + (e && e.message ? e.message : String(e)), true);
@@ -2105,7 +2107,13 @@ global.NasmCore = api;
 	if (!line.trim()) return { lines: [] };
 	log('$ ' + line, 'cmd');
 	syncEditor();
-	var res = core.execCommand(line, { files: files });
+	if (/^\s*debug(?:\s|$)/.test(line)) {
+	  dbg.command(line).then(function (res) { afterCmd(line, res); });
+	  return { lines: [], pending: true };
+	}
+	return afterCmd(line, core.execCommand(line, { files: files }));
+  }
+  function afterCmd(line, res) {
 	if (res.clear) { term.innerHTML = ''; }
 	else res.lines.forEach(function (l) { log(l.t, l.err ? 'err' : ''); });
 	renderExplorer();
@@ -2248,10 +2256,10 @@ global.NasmCore = api;
 	var note = $('runNote');
 	note.style.display = 'block';
 	if (isBin) {
-	  note.innerHTML = 'Flat binary ready: <b class="mono">' + name + '</b> (download it above). ' +
+	  note.innerHTML = 'Flat binary ready: <b class="mono">' + name + '</b> (download it from the Explorer ↓). ' +
 		'No linking needed. Boot it with QEMU etc., e.g. <code>qemu-system-x86_64 -drive file=' + name + ',format=raw</code>.';
 	} else {
-	  note.innerHTML = 'Executable ready: <b class="mono">' + name + '</b> (download it above). ' +
+	  note.innerHTML = 'Executable ready: <b class="mono">' + name + '</b> (download it from the Explorer ↓). ' +
 		'On Linux run: <code>chmod +x ' + name + ' &amp;&amp; ./' + name + '</code>';
 	}
   }
@@ -2281,7 +2289,7 @@ global.NasmCore = api;
 	  lastOutput = out;
 	  if (fmt === 'bin') {
 		$('linkBtn').disabled = true;
-		$('linkHint').textContent = 'Flat binary — nothing to link. It auto-downloaded; a copy is in Output files too.';
+		$('linkHint').textContent = 'Flat binary — nothing to link. It auto-downloaded; a copy is in the Explorer too.';
 		showRunNote(out, true);
 	  } else {
 		$('linkBtn').disabled = false;
@@ -2651,18 +2659,56 @@ var dbg = (function () {
 	return found;
   }
 
-  function addBreakpoint() {
-	var t = $('dbgBpIn').value.trim();
+  function setBreakpoint(t) {
+	t = (t || '').trim();
 	var addr = /^0x[0-9a-f]+$/i.test(t) ? parseInt(t, 16) : /^[0-9]+$/.test(t) ? parseInt(t, 10)
 	  : resolveLabel(t);
 	if (addr === null || addr === undefined || isNaN(addr)) {
 	  $('dbgStatus').textContent = 'Unknown breakpoint: ' + (t || '(empty)') + ' (use a label, e.g. _start / .loop, or hex 0x401005)';
-	  return;
+	  return null;
 	}
 	breakpoints.add(addr >>> 0);
-	$('dbgBpIn').value = '';
 	$('dbgStatus').textContent = 'Breakpoint set at ' + hx64(addr) + ' (' + nearestLabel(addr) + ')';
 	render();
+	return addr >>> 0;
+  }
+
+  function addBreakpoint() {
+	var addr = setBreakpoint($('dbgBpIn').value);
+	if (addr !== null) $('dbgBpIn').value = '';
+  }
+
+  async function command(line) {
+	var toks = line.trim().split(/\s+/);
+	var sub = (toks[1] || 'start').toLowerCase();
+	var lines = [];
+	function say(t, e) { lines.push({ t: t, err: !!e }); }
+	if (sub === 'start' || sub === 'load' || sub === 'debug') {
+	  var ok = await buildFromEditor();
+	  say(ok ? 'Unicorn WASM debugger loaded at ' + hx64(progEntry) + ' — try "debug step" or "debug bp .loop"'
+		: 'Could not load program into debugger', !ok);
+	} else if (sub === 'step' || sub === 'si' || sub === 's') {
+	  if (!uc) say('debugger not loaded — type "debug" first', true);
+	  else { await step(); say($('dbgStatus').textContent); }
+	} else if (sub === 'run' || sub === 'continue' || sub === 'c') {
+	  if (!uc) say('debugger not loaded — type "debug" first', true);
+	  else { await run(); say($('dbgStatus').textContent); }
+	} else if (sub === 'stop') {
+	  running = false; updateButtons(); say('Stopped');
+	} else if (sub === 'reset' || sub === 'reload') {
+	  if (!lastElf) say('no program loaded yet — type "debug" first', true);
+	  else { await load(lastElf, lastLabels); updateButtons(); say($('dbgStatus').textContent); }
+	} else if (sub === 'bp' || sub === 'b') {
+	  if (!uc) say('debugger not loaded — type "debug" first', true);
+	  else { var a = setBreakpoint(toks.slice(2).join(' ')); if (a === null) say($('dbgStatus').textContent, true); else say($('dbgStatus').textContent); }
+	} else if (sub === 'clear') {
+	  breakpoints.clear(); render(); say('Breakpoints cleared');
+	} else if (sub === 'status' || sub === 'info') {
+	  say($('dbgStatus').textContent + '\n' + $('dbgMeta').textContent + '\noutput: ' + (outBuf || '(none)'));
+	} else {
+	  say('debug: unknown subcommand "' + sub + '" (start, step, run, stop, bp <label|addr>, clear, reset, status)', true);
+	}
+	return { lines: lines };
   }
 
   $('loadDbgBtn').addEventListener('click', async function () {
@@ -2683,7 +2729,7 @@ var dbg = (function () {
   });
 
   return { load: load, buildFromEditor: buildFromEditor, step: step, run: run,
-	addBreakpoint: addBreakpoint, render: render,
+	addBreakpoint: addBreakpoint, setBreakpoint: setBreakpoint, command: command, render: render,
 	state: function () { return { loaded: loaded, stopped: stopped, exitCode: exitCode, steps: steps, out: outBuf,
 	  rip: uc && UC ? Number(uc.reg_read_i64(UC.X86_REG_RIP)) : null,
 	  rax: uc && UC ? Number(uc.reg_read_i64(UC.X86_REG_RAX)) : null,
@@ -2693,8 +2739,6 @@ window.NasmDebugger = dbg;
 
 
   // init
-  var fsEl = $('filesize');
-  if (fsEl) fsEl.textContent = Math.max(1, Math.round(document.documentElement.outerHTML.length / 1024)) + ' KB';
   var saved = load('code');
   editor.value = saved !== null && saved.trim() ? saved : HELLO;
   if (saved !== null && saved.trim()) currentExample = 'custom';
@@ -2711,6 +2755,7 @@ window.NasmDebugger = dbg;
   log('In the terminal you can also type full commands yourself, e.g.:');
   log('  nasm -f elf64 main.asm -o main.o');
   log('  ld -o program main.o        (or: gcc -nostdlib -static -o program main.o)');
+  log('  debug                       load into the Unicorn WASM debugger (then "debug step"/"debug run")');
   log('Type "help" for all commands.');
 })();
 </script>

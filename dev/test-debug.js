@@ -60,6 +60,26 @@ setTimeout(async () => {
     s = D.state();
     check('echo stdin->stdout', s.out === 'hello stdin\n' && s.stopped && s.exitCode === 0, JSON.stringify(s));
 
+    // 5. Terminal integration: help lists debug and debug commands work
+    $('termin').value = 'help'; $('runBtn').click();
+    check('help lists debug', $('term').textContent.indexOf('Unicorn WASM debugger') >= 0);
+
+    $('termin').value = 'debug'; $('runBtn').click();
+    await new Promise(r => setTimeout(r, 50));
+    check('terminal debug loads', $('term').textContent.indexOf('Unicorn WASM debugger loaded at') >= 0, $('term').textContent.slice(-300));
+
+    $('termin').value = 'debug step'; $('runBtn').click();
+    await new Promise(r => setTimeout(r, 50));
+    check('terminal debug step', $('term').textContent.indexOf('Stepped (1)') >= 0, $('term').textContent.slice(-300));
+
+    $('termin').value = 'debug status'; $('runBtn').click();
+    await new Promise(r => setTimeout(r, 50));
+    check('terminal debug status', $('term').textContent.indexOf('steps: 1') >= 0, $('term').textContent.slice(-300));
+
+    $('termin').value = 'debug clear'; $('runBtn').click();
+    await new Promise(r => setTimeout(r, 50));
+    check('terminal debug clear', $('term').textContent.indexOf('Breakpoints cleared') >= 0, $('term').textContent.slice(-300));
+
     console.log('\n' + pass + ' passed, ' + fail + ' failed');
   } catch (e) { console.log('EXCEPTION', e && e.stack || e); fail++; }
   process.exit(fail ? 1 : 0);

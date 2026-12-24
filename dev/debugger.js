@@ -234,18 +234,56 @@ var dbg = (function () {
     return found;
   }
 
-  function addBreakpoint() {
-    var t = $('dbgBpIn').value.trim();
+  function setBreakpoint(t) {
+    t = (t || '').trim();
     var addr = /^0x[0-9a-f]+$/i.test(t) ? parseInt(t, 16) : /^[0-9]+$/.test(t) ? parseInt(t, 10)
       : resolveLabel(t);
     if (addr === null || addr === undefined || isNaN(addr)) {
       $('dbgStatus').textContent = 'Unknown breakpoint: ' + (t || '(empty)') + ' (use a label, e.g. _start / .loop, or hex 0x401005)';
-      return;
+      return null;
     }
     breakpoints.add(addr >>> 0);
-    $('dbgBpIn').value = '';
     $('dbgStatus').textContent = 'Breakpoint set at ' + hx64(addr) + ' (' + nearestLabel(addr) + ')';
     render();
+    return addr >>> 0;
+  }
+
+  function addBreakpoint() {
+    var addr = setBreakpoint($('dbgBpIn').value);
+    if (addr !== null) $('dbgBpIn').value = '';
+  }
+
+  async function command(line) {
+    var toks = line.trim().split(/\s+/);
+    var sub = (toks[1] || 'start').toLowerCase();
+    var lines = [];
+    function say(t, e) { lines.push({ t: t, err: !!e }); }
+    if (sub === 'start' || sub === 'load' || sub === 'debug') {
+      var ok = await buildFromEditor();
+      say(ok ? 'Unicorn WASM debugger loaded at ' + hx64(progEntry) + ' — try "debug step" or "debug bp .loop"'
+        : 'Could not load program into debugger', !ok);
+    } else if (sub === 'step' || sub === 'si' || sub === 's') {
+      if (!uc) say('debugger not loaded — type "debug" first', true);
+      else { await step(); say($('dbgStatus').textContent); }
+    } else if (sub === 'run' || sub === 'continue' || sub === 'c') {
+      if (!uc) say('debugger not loaded — type "debug" first', true);
+      else { await run(); say($('dbgStatus').textContent); }
+    } else if (sub === 'stop') {
+      running = false; updateButtons(); say('Stopped');
+    } else if (sub === 'reset' || sub === 'reload') {
+      if (!lastElf) say('no program loaded yet — type "debug" first', true);
+      else { await load(lastElf, lastLabels); updateButtons(); say($('dbgStatus').textContent); }
+    } else if (sub === 'bp' || sub === 'b') {
+      if (!uc) say('debugger not loaded — type "debug" first', true);
+      else { var a = setBreakpoint(toks.slice(2).join(' ')); if (a === null) say($('dbgStatus').textContent, true); else say($('dbgStatus').textContent); }
+    } else if (sub === 'clear') {
+      breakpoints.clear(); render(); say('Breakpoints cleared');
+    } else if (sub === 'status' || sub === 'info') {
+      say($('dbgStatus').textContent + '\n' + $('dbgMeta').textContent + '\noutput: ' + (outBuf || '(none)'));
+    } else {
+      say('debug: unknown subcommand "' + sub + '" (start, step, run, stop, bp <label|addr>, clear, reset, status)', true);
+    }
+    return { lines: lines };
   }
 
   $('loadDbgBtn').addEventListener('click', async function () {
@@ -266,7 +304,7 @@ var dbg = (function () {
   });
 
   return { load: load, buildFromEditor: buildFromEditor, step: step, run: run,
-    addBreakpoint: addBreakpoint, render: render,
+    addBreakpoint: addBreakpoint, setBreakpoint: setBreakpoint, command: command, render: render,
     state: function () { return { loaded: loaded, stopped: stopped, exitCode: exitCode, steps: steps, out: outBuf,
       rip: uc && UC ? Number(uc.reg_read_i64(UC.X86_REG_RIP)) : null,
       rax: uc && UC ? Number(uc.reg_read_i64(UC.X86_REG_RAX)) : null,
