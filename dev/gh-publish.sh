@@ -30,7 +30,9 @@ done
 if ! gh api "repos/$REPO/pages" >/dev/null 2>&1; then
   gh api -X POST "repos/$REPO/pages" -f source.branch=main -f source.path=/
 fi
-gh api -X PUT "repos/$REPO/pages" -f cname="nasm.thecookiegod64.is-a.dev"
+# Custom domain comes from the CNAME file at the repo root (Contents RW only;
+# the Pages-settings API needs Pages RW, which a fine-grained PAT may lack).
+grep -qxF 'nasm.thecookiegod64.is-a.dev' CNAME || echo 'nasm.thecookiegod64.is-a.dev' > CNAME
 
 if ! gh repo edit "$REPO" \
   --description "Single-file offline NASM x86-64 assembler, linker & Unicorn WASM debugger" \
