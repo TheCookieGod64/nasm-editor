@@ -30,9 +30,15 @@ done
 if ! gh api "repos/$REPO/pages" >/dev/null 2>&1; then
   gh api -X POST "repos/$REPO/pages" -f source.branch=main -f source.path=/
 fi
-# Custom domain comes from the CNAME file at the repo root (Contents RW only;
-# the Pages-settings API needs Pages RW, which a fine-grained PAT may lack).
+# Custom domain comes from the CNAME file at the repo root; enforce HTTPS via
+# the Pages API (needs Pages: Read and write + Administration: Read and write).
+# Keep -f cname in the PUT: omitting it can unbind the custom domain.
 grep -qxF 'nasm.thecookiegod64.is-a.dev' CNAME || echo 'nasm.thecookiegod64.is-a.dev' > CNAME
+if ! gh api -X PUT "repos/$REPO/pages" \
+  -f cname="nasm.thecookiegod64.is-a.dev" \
+  -F https_enforced=true >/dev/null; then
+  echo "Note: could not set Pages custom domain / HTTPS enforcement (token needs Pages: Read and write); CNAME file still applies."
+fi
 
 if ! gh repo edit "$REPO" \
   --description "Single-file offline NASM x86-64 assembler, linker & Unicorn WASM debugger" \
