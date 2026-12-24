@@ -5,13 +5,15 @@
 
   This program is free software: you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
-  the Free Software Foundation, version 3 of the License (GPL-3.0-only).
+  the Free Software Foundation, version 2 of the License (GPL-2.0-only).
   This program is distributed in the hope that it will be useful,
   but WITHOUT ANY WARRANTY; without even the implied warranty of
   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See LICENSE for details.
-  SPDX-License-Identifier: GPL-3.0-only
+  SPDX-License-Identifier: GPL-2.0-only
 
-  Upstream inspirations/projects and their licenses:
+  Bundled / upstream components and their licenses:
+  - Unicorn Engine x86 WASM (https://github.com/unicorn-engine/unicorn and
+    https://github.com/AlexAltea/unicorn.js) — GPL-2.0-only, see LICENSE-UNICORN
   - NASM (https://www.nasm.us/) — BSD-2-Clause, see LICENSE-NASM
   - GNU Binutils / ld (https://sourceware.org/binutils/) — GPL-3.0-or-later
   Upstream source code lives at those upstream projects; this website ships
@@ -150,6 +152,20 @@
     background-size: 200% auto; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
     filter: drop-shadow(0 0 12px rgba(255,42,122,.45)); animation: slopslide 6s linear infinite; }
   @keyframes slopslide { to { background-position: 200% center; } }
+  .dbg-status { font-size: 12px; color: #69f0ae; margin: 8px 0; min-height: 18px; text-shadow: 0 0 6px rgba(105,240,174,.4); }
+  .dbg-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .dbg-row button { padding: 6px 10px; font-size: 11px; }
+  .dbg-sub { font-size: 11px; color: #b388ff; text-transform: uppercase; letter-spacing: 2px; margin: 10px 0 4px; }
+  .dbg-pre { background: #020108; border: 1px solid rgba(0,229,255,.35); border-radius: 3px; color: #a5f3fc;
+    font-size: 11px; line-height: 1.45; padding: 8px; margin: 0 0 6px; overflow-x: auto; white-space: pre; }
+  .dbg-pre.out { border-color: rgba(255,42,122,.45); color: #bbf7d0; max-height: 110px; overflow-y: auto; }
+  .dbg-regs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; font-size: 11px; line-height: 1.55; }
+  .dbg-reg { color: #c9c2e8; white-space: nowrap; }
+  .dbg-reg b { color: #00e5ff; font-weight: 700; display: inline-block; width: 44px; }
+  .dbg-bp { display: flex; gap: 6px; margin: 4px 0 8px; }
+  .dbg-bp input { flex: 1; }
+  .dbg-bp button { padding: 6px 8px; font-size: 11px; }
+  #gutter div.dbg-cur { background: rgba(255,42,122,.35); color: #fff; box-shadow: inset 2px 0 #ff2a7a; }
 </style>
 </head>
 <body>
@@ -246,6 +262,37 @@
       </div>
       <p class="hint" id="linkHint">Same wrapped style as step 1. Prefer typing it yourself? The terminal below takes full <span class="mono">ld</span>/<span class="mono">gcc</span> commands too.</p>
     </div>
+
+    <div class="card">
+      <h2><span class="step">3</span>Debug with Unicorn WASM</h2>
+      <p class="hint">Real x86-64 CPU emulation in WebAssembly — single-step, breakpoints, registers, stack and syscalls, 100% offline.</p>
+      <div class="dbg-status mono" id="dbgStatus">Idle — press "Load &amp; Debug" to load the editor's code.</div>
+      <div class="dbg-row">
+        <button id="loadDbgBtn">Load &amp; Debug</button>
+        <button id="stepDbgBtn" class="secondary">Step</button>
+        <button id="runDbgBtn">Run</button>
+        <button id="stopDbgBtn" class="secondary">Stop</button>
+        <button id="dbgReloadBtn" class="secondary" title="Reload the last ELF">↺</button>
+      </div>
+      <label for="dbgBpIn">Breakpoint (label or hex)</label>
+      <div class="dbg-bp">
+        <input type="text" id="dbgBpIn" class="mono" placeholder="_start, .loop, 0x401005">
+        <button id="addBpBtn" class="secondary">+ BP</button>
+        <button id="dbgClearBps" class="secondary" title="Clear breakpoints">✕</button>
+      </div>
+      <pre class="dbg-pre mono" id="dbgBps"></pre>
+      <label for="dbgStdin">stdin (for read syscalls)</label>
+      <textarea id="dbgStdin" class="mono" rows="2" placeholder="input for the echo example" style="width:100%;padding:6px 8px;border:1px solid #4c1d95;border-radius:3px;background:#05030f;color:#a5f3fc;font-size:13px;resize:vertical"></textarea>
+      <div class="dbg-sub">Registers</div>
+      <div class="dbg-regs mono" id="dbgRegs"></div>
+      <div class="dbg-sub">At RIP</div>
+      <pre class="dbg-pre mono" id="dbgCode"></pre>
+      <div class="dbg-sub">Stack at RSP</div>
+      <pre class="dbg-pre mono" id="dbgStack"></pre>
+      <div class="dbg-sub">Program output</div>
+      <pre class="dbg-pre out mono" id="dbgOut"></pre>
+      <div class="dbg-status mono" id="dbgMeta"></div>
+    </div>
   </aside>
 </main>
 
@@ -299,9 +346,12 @@
 <footer>
   <p><b>Running your program:</b> download it from the Explorer (↓), then on Linux: <code>chmod +x program &amp;&amp; ./program</code> (elf32 needs 32-bit support enabled on the system). The <code>.o</code> and <code>bin</code> files are standard formats — you can also link/run them with the real <code>nasm</code>/<code>ld</code>/<code>gcc</code> on your own machine.</p>
   <p><b>About the toolchain:</b> this page contains compact in-browser implementations of the NASM assembler, the GNU-style linker and the gcc link driver, so everything works offline in a single file with no server. A literal port of GCC + libc compiled to WebAssembly would be 50&nbsp;MB or more, so <code>gcc</code> here links with <code>-nostdlib</code> semantics (<code>_start</code> + syscalls, no libc). Supported NASM subset: <code>section/global/extern/equ/org/bits/align/times</code>, <code>db/dw/dd/dq</code>, <code>resb/resw/resd/resq</code>, and the common integer instructions (<code>mov, lea, push, pop, add, sub, cmp, xor, and, or, test, inc, dec, shl/shr/sar, mul, div, idiv, imul, jmp, jcc, call, ret, syscall, int, movzx/movsx, setcc, cmovcc</code>, string ops, …). Anything else gives a clear error with a line number.</p>
-  <p><b>License &amp; upstream:</b> Copyright © 2026 TheCookieGod64. This editor is free software under <a href="LICENSE">GPL-3.0-only</a> (SPDX: <code>GPL-3.0-only</code>); its readable source and build script are in <code>dev/</code>. Upstream projects: <a href="https://www.nasm.us/">NASM</a> (BSD-2-Clause, see <a href="LICENSE-NASM">LICENSE-NASM</a>) and <a href="https://sourceware.org/binutils/">GNU Binutils / ld</a> (GPL-3.0-or-later); their source code is available at those upstream projects. This is a website, so there are no release assets — the site is served straight from <code>index.html</code>.</p>
+  <p><b>License &amp; upstream:</b> Copyright © 2026 TheCookieGod64. This editor is free software under <a href="LICENSE">GPL-2.0-only</a> (SPDX: <code>GPL-2.0-only</code>); its readable source and build script are in <code>dev/</code>. It embeds the <a href="https://github.com/unicorn-engine/unicorn">Unicorn Engine</a> x86-64 CPU emulator compiled to WebAssembly (GPL-2.0-only, see <a href="LICENSE-UNICORN">LICENSE-UNICORN</a>); upstream sources: <a href="https://github.com/AlexAltea/unicorn.js">unicorn.js</a> and <a href="https://github.com/unicorn-engine/unicorn">unicorn</a>. NASM (<a href="https://www.nasm.us/">nasm.us</a>, BSD-2-Clause, see <a href="LICENSE-NASM">LICENSE-NASM</a>) and GNU Binutils / ld (<a href="https://sourceware.org/binutils/">sourceware.org</a>, GPL-3.0-or-later) are credited as upstream inspirations. This is a website, so there are no release assets — the site is served straight from <code>index.html</code>.</p>
 </footer>
 
+<script>
+/*__UNICORN_CORE__*/
+</script>
 <script>
 /*__NASM_CORE__*/
 </script>
@@ -737,6 +787,8 @@
     editor.value = EXAMPLES[v];
     editor.dispatchEvent(new Event('input'));
   });
+
+/*__DEBUGGER__*/
 
   // init
   var fsEl = $('filesize');

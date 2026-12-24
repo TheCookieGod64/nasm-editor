@@ -1396,7 +1396,15 @@ function linkElf(objects, opts) {
     odv.setUint32(52, 1, true); odv.setUint32(56, 0, true); odv.setUint32(60, base, true); odv.setUint32(64, base, true);
     odv.setUint32(68, filesz, true); odv.setUint32(72, memsz, true); odv.setUint32(76, 7, true); odv.setUint32(80, 0x1000, true);
   }
-  return { ok: true, bytes: out, entry, warnings, is64 };
+  const labels = new Map(globals);
+  for (const p of parsed) {
+    const m = placement.get(p);
+    p.symbols.forEach((sym) => {
+      if (!sym.name || sym.shndx === 0 || sym.shndx >= 0xfff0 || labels.has(sym.name)) return;
+      if (m && m.has(sym.shndx)) labels.set(sym.name, m.get(sym.shndx) + sym.value);
+    });
+  }
+  return { ok: true, bytes: out, entry, warnings, is64, labels };
 }
 
 /* ---------------- command layer (nasm / ld / gcc / shell basics) ---------------- */

@@ -1,0 +1,66 @@
+// End-to-end test of the embedded Unicorn WASM debugger inside index.html.
+// Requires jsdom (e.g. NODE_PATH=/path/to/node_modules node dev/test-debug.js).
+const fs = require('fs');
+const path = require('path');
+const { JSDOM } = require('jsdom');
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const dom = new JSDOM(html, { runScripts: 'dangerously', url: 'http://localhost/', pretendToBeVisual: true });
+const { window } = dom;
+const { document } = window;
+const $ = id => document.getElementById(id);
+let pass = 0, fail = 0;
+const check = (n, c, x) => { if (c) { pass++; console.log('PASS', n); } else { fail++; console.log('FAIL', n, x || ''); } };
+
+setTimeout(async () => {
+  try {
+    const D = window.NasmDebugger;
+    check('debugger exposed', !!D && typeof D.buildFromEditor === 'function');
+    check('debugger UI present', !!$('dbgRegs') && !!$('dbgOut') && !!$('loadDbgBtn'));
+
+    // 1. Hello world: load + run under Unicorn WASM
+    check('hello loaded into Unicorn', await D.buildFromEditor(), $('dbgStatus').textContent);
+    check('entry at 0x401000', D.state().rip === 0x401000, D.state());
+    await D.run();
+    let s = D.state();
+    check('hello output', s.out === 'Hello World!\n', JSON.stringify(s));
+    check('hello exit 0', s.stopped && s.exitCode === 0, JSON.stringify(s));
+    check('debug.elf in workspace', $('filelist').textContent.indexOf('debug.elf') >= 0);
+
+    // 2. Step mode + registers
+    check('reload for stepping', await D.buildFromEditor());
+    await D.step(); // mov rax, 1
+    s = D.state();
+    check('step 1 executes mov rax,1', s.steps === 1 && s.rax === 1, JSON.stringify(s));
+    check('RIP advanced to 0x401007', s.rip === 0x401007, s.rip.toString(16));
+    check('registers rendered', $('dbgRegs').textContent.indexOf('RAX 0x0000000000000001') >= 0, $('dbgRegs').textContent.slice(0, 120));
+
+    // 3. SUM example with breakpoint on .loop
+    window.confirm = () => true;
+    $('example').value = 'sum';
+    $('example').dispatchEvent(new window.Event('change'));
+    check('sum loaded into Unicorn', await D.buildFromEditor());
+    $('dbgBpIn').value = '.loop';
+    $('addBpBtn').click();
+    check('breakpoint resolved from label', D.state().breakpoints.length === 1 && D.state().breakpoints[0] > 0x401000, JSON.stringify(D.state().breakpoints));
+    await D.run();
+    s = D.state();
+    check('stopped at .loop breakpoint', !s.stopped && s.breakpoints.indexOf(s.rip) >= 0, JSON.stringify(s));
+    $('dbgClearBps').click(); // breakpoints persist across loads by design
+    await D.run();
+    s = D.state();
+    check('sum output 5050', s.out === '5050\n', JSON.stringify(s));
+    check('sum exit 0', s.stopped && s.exitCode === 0, JSON.stringify(s));
+
+    // 4. ECHO example with stdin
+    $('example').value = 'echo';
+    $('example').dispatchEvent(new window.Event('change'));
+    $('dbgStdin').value = 'hello stdin\n';
+    check('echo loaded', await D.buildFromEditor());
+    await D.run();
+    s = D.state();
+    check('echo stdin->stdout', s.out === 'hello stdin\n' && s.stopped && s.exitCode === 0, JSON.stringify(s));
+
+    console.log('\n' + pass + ' passed, ' + fail + ' failed');
+  } catch (e) { console.log('EXCEPTION', e && e.stack || e); fail++; }
+  process.exit(fail ? 1 : 0);
+}, 400);
