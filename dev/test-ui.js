@@ -105,6 +105,18 @@ setTimeout(() => {
     Array.from($('filelist').children).forEach(function (li) { if (li.textContent.indexOf('main.asm') >= 0) li.click(); });
     check('explorer open main.asm', $('infile').value === 'main.asm', $('infile').value);
 
+    // .inc / empty text files must open in the editor, not just the inspector
+    window.prompt = function () { return 'main.inc'; };
+    $('newFileBtn').click();
+    check('new .inc opened in editor', $('infile').value === 'main.inc' && $('fname').textContent === 'main.inc', $('infile').value);
+    $('editor').value = 'DB 0x41\n';
+    $('editor').dispatchEvent(new window.Event('input'));
+    Array.from($('filelist').children).forEach(function (li) { if (li.textContent.indexOf('main.asm') >= 0) li.click(); });
+    check('switch back to main.asm', $('infile').value === 'main.asm');
+    Array.from($('filelist').children).forEach(function (li) { if (li.textContent.indexOf('main.inc') >= 0) li.click(); });
+    check('clicking main.inc opens it in editor', $('infile').value === 'main.inc' && $('editor').value === 'DB 0x41\n', $('infile').value + ' | ' + JSON.stringify($('editor').value));
+    Array.from($('filelist').children).forEach(function (li) { if (li.textContent.indexOf('main.asm') >= 0) li.click(); });
+
     // Tab key inserts 0x09 (1 byte), not 4x 0x20, and examples use 0x09
     check('example uses tab 0x09 not 4 spaces', $('editor').value.indexOf('\t') >= 0 && $('editor').value.indexOf('    ') < 0);
     var beforeLen = $('editor').value.length;

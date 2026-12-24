@@ -2145,12 +2145,18 @@ global.NasmCore = api;
 	setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
   }
   var selectedFile = null;
+  function isTextBytes(b) {
+	if (!b || !b.length) return true;
+	var lim = Math.min(b.length, 4096);
+	for (var i = 0; i < lim; i++) if (b[i] === 0) return false;
+	return true;
+  }
   function fileKind(name) {
-	if (/\.(asm|s|txt|lst)$/i.test(name)) return 'text';
 	if (/\.o$/i.test(name)) return 'object';
 	if (/\.bin$/i.test(name)) return 'binary';
 	var b = files.get(name);
 	if (b && b.length > 4 && b[0] === 0x7f && b[1] === 0x45) return 'executable';
+	if (/\.(asm|s|inc|h|mac|txt|lst|map|md|json)$/i.test(name) || isTextBytes(b)) return 'text';
 	return 'file';
   }
   function iconFor(name) {
@@ -2246,9 +2252,9 @@ global.NasmCore = api;
 	if (!name || !name.trim()) return;
 	name = name.trim();
 	if (files.has(name)) { selectedFile = name; renderExplorer(); return; }
-	files.set(name, enc(/\.asm$/i.test(name) ? '; ' + name + '\n\n' : ''));
+	files.set(name, enc(/\.(asm|inc|s)$/i.test(name) ? '; ' + name + '\n\n' : ''));
 	selectedFile = name;
-	if (fileKind(name) === 'text') openTextFile(name); else renderExplorer();
+	openTextFile(name);
   });
   $('refreshBtn').addEventListener('click', function () { renderExplorer(); });
   $('inspDownload').addEventListener('click', function () { if (selectedFile && files.has(selectedFile)) download(selectedFile); });
