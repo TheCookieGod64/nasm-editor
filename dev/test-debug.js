@@ -60,11 +60,23 @@ setTimeout(async () => {
     s = D.state();
     check('echo stdin->stdout', s.out === 'hello stdin\n' && s.stopped && s.exitCode === 0, JSON.stringify(s));
 
-    // 5. Real NASM preprocessor end-to-end: %include + %macro + %%local labels
-    $('infile').value = 'stdio.inc';
+    // 5. Real NASM preprocessor end-to-end: %include + %macro + %%local labels.
+    // The editor's open file is a first-class thing now, so build stdio.inc with
+    // the New file flow and then switch the editor back to main.asm. Typing the
+    // name into the "Input file" field no longer creates or renames files.
+    const openRow = (n) => {
+      const li = Array.from($('filelist').children).find(x => x.textContent.indexOf(n) >= 0);
+      if (li) li.click();
+      return !!li;
+    };
+    window.prompt = function () { return 'stdio.inc'; };
+    $('newFileBtn').click();
+    await new Promise(r => setTimeout(r, 50));
+    check('stdio.inc is the open editor file', $('fname').textContent === 'stdio.inc' && $('infile').value === 'stdio.inc', $('fname').textContent);
     $('editor').value = '%macro say 1\n  section .data\n  %%msg db %1, 10\n  %%len equ $ - %%msg\n  section .text\n  mov rax, 1\n  mov rdi, 1\n  lea rsi, [rel %%msg]\n  mov rdx, %%len\n  syscall\n%endmacro\n';
     $('editor').dispatchEvent(new window.Event('input'));
-    $('infile').value = 'main.asm';
+    check('stdio.inc got the macro body', $('editor').value.indexOf('%macro say') >= 0);
+    check('switched back to main.asm', openRow('main.asm') && $('fname').textContent === 'main.asm', $('fname').textContent);
     $('editor').value = '%include "stdio.inc"\nglobal _start\nsection .text\n_start:\n  say "Hello from real NASM WASM!"\n  mov rax, 60\n  xor rdi, rdi\n  syscall\n';
     $('editor').dispatchEvent(new window.Event('input'));
     check('macro/include program built with real NASM+ld WASM', await D.buildFromEditor(), $('term').textContent.slice(-300));

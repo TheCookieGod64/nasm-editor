@@ -44,7 +44,7 @@
   header h1 { font-size: 26px; margin: 0; letter-spacing: 4px; color: #00e5ff; font-weight: 700;
     text-shadow: 0 0 6px rgba(0,229,255,.9), 0 0 24px rgba(0,229,255,.45); }
   .hsign { color: #ff2a7a; text-shadow: 0 0 6px rgba(255,42,122,.95), 0 0 24px rgba(255,42,122,.55); }
-  main { max-width: 1400px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: 240px minmax(0,1.65fr) minmax(0,1fr); gap: 16px; }
+  main { max-width: 1400px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: 272px minmax(0,1.65fr) minmax(0,1fr); gap: 16px; }
   @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
   .card { background: linear-gradient(180deg, rgba(23,12,48,.88), rgba(9,5,26,.95));
     border: 1px solid rgba(0,229,255,.45); border-radius: 6px;
@@ -78,7 +78,10 @@
     padding: 7px 10px; margin-top: 12px; overflow-x: auto; white-space: nowrap; color: #69f0ae;
     text-shadow: 0 0 6px rgba(105,240,174,.4); }
   .editorbar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
-  .editorbar .fname { font-size: 13px; font-weight: 700; color: #ff7ab0; text-shadow: 0 0 6px rgba(255,42,122,.5); }
+  .editorbar .fname { font-size: 13px; font-weight: 700; color: #ff7ab0; text-shadow: 0 0 6px rgba(255,42,122,.5);
+    max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .editorbar button { padding: 4px 10px; font-size: 11px; flex: none; }
+  .editorbar .rename-in { width: auto; max-width: 60%; font-size: 13px; font-weight: 700; }
   .editorbar select { width: auto; margin-left: auto; font-size: 13px; padding: 5px 7px; }
   .codebox { background: #030208; border: 1px solid rgba(0,229,255,.5); border-radius: 4px;
     box-shadow: inset 0 0 30px rgba(0,229,255,.05), 0 0 14px rgba(0,229,255,.12); overflow: auto; max-height: 540px; }
@@ -102,8 +105,10 @@
   .termwrap { max-width: 1220px; margin: 0 auto; padding: 0 16px 8px; }
   #term { background: #020108; color: #c4b5fd; border: 1px solid rgba(255,42,122,.45); border-radius: 4px;
     box-shadow: inset 0 0 24px rgba(255,42,122,.06), 0 0 12px rgba(255,42,122,.12);
-    padding: 12px 14px; height: 230px; overflow-y: auto; font-size: 13px; line-height: 1.45;
-    white-space: pre-wrap; word-break: break-word; margin: 0; }
+    padding: 12px 14px; height: clamp(210px, 30vh, 340px); min-height: 180px; overflow-y: auto;
+    font-size: 13px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; margin: 0; }
+  .termcard { margin-bottom: 0; }
+  .termcard h2 span { font-weight: 400; color: #6b7280; font-size: 12px; }
   #term .err { color: #ff5370; }
   #term .cmd { color: #00e5ff; }
   .termin { display: flex; gap: 8px; margin-top: 8px; }
@@ -115,12 +120,16 @@
   .exp-btn { padding: 2px 8px; font-size: 11px; }
   .exp-root { font-size: 12px; font-weight: 700; letter-spacing: 1px; color: #e6edf3; padding: 4px 6px; text-transform: uppercase; }
   .exp-tree { list-style: none; margin: 0; padding: 0; font-size: 13px; max-height: 330px; overflow-y: auto; }
-  .exp-tree li { display: flex; gap: 7px; align-items: center; padding: 4px 8px; border-radius: 3px; cursor: pointer; color: #c9c2e8; border-left: 2px solid transparent; }
+  .explorer.drop { border-color: #69f0ae; box-shadow: 0 0 20px rgba(105,240,174,.55), inset 0 0 30px rgba(105,240,174,.08); }
+  .exp-tree li { display: flex; gap: 5px; align-items: center; padding: 4px 6px; border-radius: 3px; cursor: pointer; color: #c9c2e8; border-left: 2px solid transparent; }
   .exp-tree li:hover { background: rgba(0,229,255,.08); }
   .exp-tree li.sel { background: rgba(0,229,255,.16); border-left-color: #00e5ff; color: #fff; }
-  .exp-tree .fname2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .exp-tree .fname2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto; cursor: text; }
+  .exp-tree .fname2:hover { text-decoration: underline dotted rgba(0,229,255,.7); }
+  .rename-in { width: 100%; min-width: 0; padding: 1px 5px; font-size: 13px; background: #05030f; color: #a5f3fc;
+    border: 1px solid #00e5ff; border-radius: 3px; font-family: inherit; outline: none; box-shadow: 0 0 10px rgba(0,229,255,.4); }
   .exp-tree .sz { color: #9a8bc7; margin-left: auto; font-size: 11px; flex: none; }
-  .exp-tree button { padding: 1px 7px; font-size: 11px; flex: none; }
+  .exp-tree button { padding: 1px 5px; font-size: 11px; flex: none; letter-spacing: 0; }
   .ficon { font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 2px; letter-spacing: .5px; flex: none; }
   .ficon-asm { background: #1565c0; color: #fff; }
   .ficon-obj { background: #b45309; color: #fff; }
@@ -182,9 +191,11 @@
         <span>Explorer</span>
         <span class="exp-actions">
           <button type="button" id="newFileBtn" class="secondary exp-btn" title="New file">+ File</button>
+          <button type="button" id="importBtn" class="secondary exp-btn" title="Import files from your PC (or drop them here)">⇪ Import</button>
           <button type="button" id="refreshBtn" class="secondary exp-btn" title="Refresh">⟳</button>
         </span>
       </div>
+      <input type="file" id="importInput" multiple style="display:none" aria-label="Import files">
       <div class="exp-root">▾ Workspace</div>
       <ul id="filelist" class="exp-tree"></ul>
       <div id="inspector" class="inspector" style="display:none">
@@ -201,6 +212,7 @@
     <div class="card">
       <div class="editorbar">
         <span class="fname mono" id="fname">main.asm</span>
+        <button type="button" id="renameBtn" class="secondary" title="Rename the open file (F2)">&#9998; Rename</button>
         <select id="example" title="Load an example">
           <option value="hello">Example: Hello, world!</option>
           <option value="sum">Example: Sum 1..100</option>
@@ -216,7 +228,18 @@
           </div>
         </div>
       </div>
-      <p class="hint">NASM syntax · <span class="mono">;</span> starts a comment · Tab inserts one tab byte (0x09) — boom, minuscule optimization. Your code is saved in this browser automatically.</p>
+      <p class="hint">NASM syntax · <span class="mono">;</span> starts a comment · Tab inserts one tab byte (0x09) — boom, minuscule optimization. Rename the open file with <b>✎ Rename</b> or <span class="mono">F2</span>. Your code is saved in this browser automatically.</p>
+    </div>
+
+    <div class="card termcard">
+      <h2>Terminal <span>— nasm / ld / gcc / debug and a few shell basics. Type <span class="mono">help</span> for the list.</span></h2>
+      <pre id="term"></pre>
+      <div class="termin">
+        <span class="prompt mono">$</span>
+        <input type="text" id="termin" class="mono" placeholder="e.g. nasm -f elf64 main.asm -o main.o" autocomplete="off" spellcheck="false">
+        <button id="runBtn" class="secondary">Run</button>
+        <button id="clearBtn" class="secondary">Clear</button>
+      </div>
     </div>
 
   </section>
@@ -296,20 +319,6 @@
     </div>
   </aside>
 </main>
-
-<div class="termwrap">
-  <div class="card" style="margin-bottom:0">
-    <h2>Terminal <span style="font-weight:400;color:#6b7280;font-size:12px">— nasm / ld / gcc / debug and a few shell basics. Type <span class="mono">help</span> for the list.</span></h2>
-    <pre id="term"></pre>
-    <div class="termin">
-      <span class="prompt mono">$</span>
-      <input type="text" id="termin" class="mono" placeholder="e.g. nasm -f elf64 main.asm -o main.o" autocomplete="off" spellcheck="false">
-      <button id="runBtn" class="secondary">Run</button>
-      <button id="clearBtn" class="secondary">Clear</button>
-    </div>
-  </div>
-</div>
-
 
 <div class="termwrap">
   <div class="card roast">
@@ -467,22 +476,33 @@
   var outputTouched = false;
   var history = [], histIdx = -1;
   var currentExample = 'hello';
+  // The file that is open in the editor. This is deliberately NOT the same thing
+  // as the #infile field in step 1: that field is just an argument of the nasm
+  // command, so typing in it must never create or rename workspace files.
+  var activeFile = 'main.asm';
 
   function enc(s) { return new TextEncoder().encode(s); }
   function store(k, v) { try { localStorage.setItem('nasm-editor:' + k, v); } catch (e) {} }
   function load(k) { try { return localStorage.getItem('nasm-editor:' + k); } catch (e) { return null; } }
 
   function syncEditor() {
-    var name = $('infile').value.trim() || 'main.asm';
-    files.set(name, enc(editor.value));
-    $('fname').textContent = name;
+    if (!activeFile) return;
+    files.set(activeFile, enc(editor.value));
+    var fn = $('fname');
+    if (fn) fn.textContent = activeFile;
   }
+
+  /* ---- terminal output: follow the bottom while the user is at the bottom ---- */
+  var stickBottom = true;
+  function atBottom() { return term.scrollHeight - term.scrollTop - term.clientHeight < 24; }
+  term.addEventListener('scroll', function () { stickBottom = atBottom(); });
+  function scrollTerm() { if (stickBottom) term.scrollTop = term.scrollHeight; }
   function log(text, cls) {
     var span = document.createElement('span');
     if (cls) span.className = cls;
     span.textContent = text + '\n';
     term.appendChild(span);
-    term.scrollTop = term.scrollHeight;
+    scrollTerm();
   }
   async function runCmd(line) {
     if (!line.trim()) return { lines: [] };
@@ -565,7 +585,9 @@
     return lines.join('\n');
   }
   function openTextFile(name) {
+    if (!files.has(name)) return;
     var txt = new TextDecoder().decode(files.get(name));
+    activeFile = name;
     $('infile').value = name;
     editor.value = txt;
     currentExample = 'custom';
@@ -605,11 +627,15 @@
       badge.className = 'ficon mono ' + ic[1];
       badge.textContent = ic[0];
       var nm = document.createElement('span'); nm.className = 'fname2 mono'; nm.textContent = name;
+      nm.title = 'Double-click to rename ' + name;
       var sz = document.createElement('span'); sz.className = 'sz'; sz.textContent = files.get(name).length + 'B';
+      var rn = document.createElement('button'); rn.className = 'secondary'; rn.textContent = '\u270e'; rn.title = 'Rename ' + name;
+      rn.addEventListener('click', function (ev) { ev.stopPropagation(); startRenameUI(nm, name); });
       var dl = document.createElement('button'); dl.className = 'secondary'; dl.textContent = '\u2b07'; dl.title = 'Download ' + name;
       dl.addEventListener('click', function (ev) { ev.stopPropagation(); download(name); });
-      li.appendChild(badge); li.appendChild(nm); li.appendChild(sz); li.appendChild(dl);
-      if (name !== ($('infile').value.trim() || 'main.asm')) {
+      li.appendChild(badge); li.appendChild(nm); li.appendChild(sz); li.appendChild(rn); li.appendChild(dl);
+      nm.addEventListener('dblclick', function (ev) { ev.stopPropagation(); startRenameUI(nm, name); });
+      if (name !== activeFile) {
         var del = document.createElement('button'); del.className = 'secondary'; del.textContent = '\u2715'; del.title = 'Delete ' + name;
         del.addEventListener('click', function (ev) {
           ev.stopPropagation();
@@ -641,6 +667,125 @@
   });
   $('refreshBtn').addEventListener('click', function () { renderExplorer(); });
   $('inspDownload').addEventListener('click', function () { if (selectedFile && files.has(selectedFile)) download(selectedFile); });
+
+  /* ---------------- rename ---------------- */
+  function renameFile(oldName, newName) {
+    newName = String(newName == null ? '' : newName).trim();
+    if (!newName || newName === oldName) return true;
+    if (/[\/\\]/.test(newName)) { log('rename: "' + newName + '": a file name cannot contain / or \\', 'err'); return false; }
+    if (!files.has(oldName)) return false;
+    if (files.has(newName)) { log('rename: "' + newName + '": that name already exists in the workspace', 'err'); return false; }
+    files.set(newName, files.get(oldName));
+    files.delete(oldName);
+    if (activeFile === oldName) {
+      activeFile = newName;
+      var fn = $('fname');
+      if (fn) fn.textContent = newName;
+    }
+    if (selectedFile === oldName) selectedFile = newName;
+    var ext = $('format').value === 'bin' ? '.bin' : '.o';
+    if ($('infile').value.trim() === oldName) {
+      $('infile').value = newName;
+      if ($('outfile').value.trim() === replaceExt(oldName, ext)) $('outfile').value = replaceExt(newName, ext);
+      refreshPreview();
+    }
+    if ($('linkinputs').value.trim() === oldName) { $('linkinputs').value = newName; refreshLinkPreview(); }
+    renderExplorer();
+    log('renamed ' + oldName + ' -> ' + newName);
+    return true;
+  }
+  // Swap a name <span> for a text input: Enter/blur commits, Escape cancels.
+  function startRenameUI(span, oldName) {
+    if (!span || !span.isConnected) return null;
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'rename-in mono';
+    input.value = oldName;
+    input.title = 'Enter to rename, Escape to cancel';
+    span.replaceWith(input);
+    input.focus();
+    if (input.select) input.select();
+    var done = false;
+    function restore() {
+      if (done) return;
+      done = true;
+      if (input.parentNode) input.replaceWith(span);
+      span.textContent = oldName;
+    }
+    function commit() {
+      if (done) return;
+      var v = input.value.trim();
+      if (!v || v === oldName) { restore(); return; }
+      if (!renameFile(oldName, v)) { restore(); return; }
+      done = true;
+      if (input.parentNode) input.replaceWith(span);
+      span.textContent = v;
+    }
+    input.addEventListener('keydown', function (e) {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); commit(); }
+      else if (e.key === 'Escape') { e.preventDefault(); restore(); }
+    });
+    input.addEventListener('blur', commit);
+    return input;
+  }
+  function renameActiveFile() {
+    if (!activeFile || !files.has(activeFile)) return;
+    startRenameUI($('fname'), activeFile);
+  }
+  $('renameBtn').addEventListener('click', renameActiveFile);
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'F2' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target && e.target.classList && e.target.classList.contains('rename-in')) return;
+    e.preventDefault();
+    renameActiveFile();
+  });
+
+  /* ---------------- import files ---------------- */
+  function readFileBytes(f) {
+    if (typeof f.arrayBuffer === 'function') {
+      return f.arrayBuffer().then(function (b) { return new Uint8Array(b); });
+    }
+    return new Promise(function (res, rej) {
+      var r = new FileReader();
+      r.onload = function () { res(new Uint8Array(r.result)); };
+      r.onerror = function () { rej(r.error); };
+      r.readAsArrayBuffer(f);
+    });
+  }
+  function importFiles(fileList) {
+    var list = Array.prototype.slice.call(fileList || []);
+    if (!list.length) return;
+    var ok = 0;
+    Promise.all(list.map(function (f) {
+      return readFileBytes(f).then(function (bytes) {
+        files.set(f.name, bytes);
+        ok++;
+        log('imported ' + f.name + ' (' + bytes.length + ' bytes)');
+      }).catch(function (e) {
+        log('import failed: ' + f.name + ' (' + (e && e.message ? e.message : e) + ')', 'err');
+      });
+    })).then(function () {
+      stickBottom = true;
+      renderExplorer();
+      if (ok) log('Imported ' + ok + ' file(s) into the workspace. Click a source file to open it.');
+    });
+  }
+  $('importBtn').addEventListener('click', function () { $('importInput').click(); });
+  $('importInput').addEventListener('change', function () { importFiles(this.files); this.value = ''; });
+  (function () {
+    var card = document.querySelector('.explorer');
+    if (!card) return;
+    ['dragenter', 'dragover'].forEach(function (t) {
+      card.addEventListener(t, function (e) { e.preventDefault(); e.stopPropagation(); card.classList.add('drop'); });
+    });
+    ['dragleave', 'drop'].forEach(function (t) {
+      card.addEventListener(t, function (e) { e.preventDefault(); e.stopPropagation(); card.classList.remove('drop'); });
+    });
+    card.addEventListener('drop', function (e) {
+      if (e.dataTransfer && e.dataTransfer.files) importFiles(e.dataTransfer.files);
+    });
+  })();
   function showRunNote(name, isBin) {
     var note = $('runNote');
     note.style.display = 'block';
@@ -668,7 +813,14 @@
     refreshPreview();
   });
   $('outfile').addEventListener('input', function () { outputTouched = true; refreshPreview(); });
-  $('infile').addEventListener('input', function () { refreshPreview(); syncEditor(); });
+  // #infile is only an argument of the nasm command. Editing it must never create
+  // or rename workspace files — that used to happen on every single keystroke.
+  $('infile').addEventListener('input', refreshPreview);
+  $('infile').addEventListener('change', function () {
+    var v = $('infile').value.trim();
+    if (v && v !== activeFile && files.has(v) && fileKind(v) === 'text') openTextFile(v);
+    else refreshPreview();
+  });
   $('extra').addEventListener('input', refreshPreview);
 
   $('compileBtn').addEventListener('click', async function () {
@@ -713,6 +865,7 @@
   function submitTerm() {
     var v = $('termin').value;
     if (!v.trim()) return;
+    stickBottom = true;
     history.push(v); histIdx = history.length;
     runCmd(v).catch(function (e) { log('error: ' + (e && e.message ? e.message : e), 'err'); });
     $('termin').value = '';
@@ -787,10 +940,20 @@
     gutter.innerHTML = g;
     $('highlightCode').innerHTML = lines.map(highlightLine).join('\n') + '\n​';
   }
+  // Keep the caret line inside the scrolling code box as the file grows.
+  function followCaret() {
+    var box = $('codebox');
+    if (!box || !box.clientHeight || editor.selectionStart == null) return;
+    var line = editor.value.slice(0, editor.selectionStart).split('\n').length - 1;
+    var top = 12 + line * 21, bottom = top + 21;
+    if (top < box.scrollTop + 8) box.scrollTop = Math.max(0, top - 8);
+    else if (bottom > box.scrollTop + box.clientHeight - 8) box.scrollTop = bottom - box.clientHeight + 8;
+  }
   editor.addEventListener('input', function () {
     renderEditor();
     store('code', editor.value);
     syncEditor();
+    followCaret();
   });
   editor.addEventListener('keydown', function (e) {
     if (e.key === 'Tab') {
@@ -830,7 +993,7 @@
   refreshPreview();
   refreshLinkPreview();
   syncEditor();
-  selectedFile = $('infile').value.trim() || 'main.asm';
+  selectedFile = activeFile;
   renderExplorer();
   log('NASM editor ready. Write code, press "Compile with NASM", then link it.');
   log('In the terminal you can also type full commands yourself, e.g.:');

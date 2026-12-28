@@ -7,6 +7,12 @@ The WASM modules (and Unicorn) are embedded as base64 in `index.html` and instan
 
 Full upstream NASM syntax works, including `%macro`, `%%` macro-local labels, `%include`, `%define`, `%if` / `%ifstr`, conditionals, `equ`, `times`, macros, and all supported output formats (`elf64`, `elf32`, `bin`, …). The workspace files are synchronized with each Emscripten virtual filesystem before every `nasm` / `ld` / `gcc` command, and all outputs are copied back into the Explorer.
 
+## Workspace
+
+Files live in the Explorer. **⇪ Import** (or drag & drop onto the Explorer card) pulls existing files off your PC into the workspace, and **✎ Rename**, the `F2` key or double-clicking a file name renames one — Enter commits, Escape cancels. The file open in the editor is tracked separately from the *Input file* field of step 1: that field is only an argument of the `nasm` command, so editing it never creates or renames workspace files.
+
+The terminal sits directly under the editor and follows the bottom of its output while you are at the bottom; scrolling up detaches it so you can read back without being yanked down.
+
 ## Debugger (Unicorn Engine WASM)
 
 Step 3 assembles the editor's code with real NASM WASM (`-f elf64`), links it with real GNU ld WASM, and runs the resulting ELF on a real x86-64 CPU emulator compiled to WebAssembly:
@@ -35,6 +41,7 @@ This website ships no release assets and has no releases — `index.html` is the
 python3 dev/build.py
 node dev/test-core.js
 node dev/test-ui.js       # requires jsdom
+node dev/test-workspace.js # requires jsdom; rename / import / layout
 node dev/test-debug.js    # requires jsdom; end-to-end NASM+ld+Unicorn WASM tests
 ```
 
