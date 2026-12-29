@@ -7,11 +7,29 @@ The WASM modules (and Unicorn) are embedded as base64 in `index.html` and instan
 
 Full upstream NASM syntax works, including `%macro`, `%%` macro-local labels, `%include`, `%define`, `%if` / `%ifstr`, conditionals, `equ`, `times`, macros, and all supported output formats (`elf64`, `elf32`, `bin`, …). The workspace files are synchronized with each Emscripten virtual filesystem before every `nasm` / `ld` / `gcc` command, and all outputs are copied back into the Explorer.
 
+## Tiling layout
+
+Every panel is a window in a CSS-grid tiling deck — Explorer, Editor, Terminal, Calculator, and the three build steps. Slots are declared with `grid-template-areas`, so two windows can never overlap and nothing nests: the grid makes it impossible by construction.
+
+Press **✥ Edit layout** (or `E`) to turn on edit mode. Title bars become grab handles; drag one and drop it on another window and the two **swap slots**, then wobble into their new size. `Escape` leaves edit mode, **↺ Reset** restores the default arrangement. The layout is saved to `localStorage` and restored on the next load. Dragging a window leaves the grid intact — it is moved with a transform, so nothing else shifts while you drag.
+
 ## Workspace
 
-Files live in the Explorer. **⇪ Import** (or drag & drop onto the Explorer card) pulls existing files off your PC into the workspace, and **✎ Rename**, the `F2` key or double-clicking a file name renames one — Enter commits, Escape cancels. The file open in the editor is tracked separately from the *Input file* field of step 1: that field is only an argument of the `nasm` command, so editing it never creates or renames workspace files.
+Files live in the Explorer. **⇪ Import** (or drag & drop onto the Explorer) pulls existing files off your PC into the workspace, and **✎ Rename**, the `F2` key or double-clicking a file name renames one — Enter commits, Escape cancels. The file open in the editor is tracked separately from the *Input file* field of step 1: that field is only an argument of the `nasm` command, so editing it never creates or renames workspace files.
 
-The terminal sits directly under the editor and follows the bottom of its output while you are at the bottom; scrolling up detaches it so you can read back without being yanked down.
+The terminal follows the bottom of its output while you are at the bottom; scrolling up detaches it so you can read back without being yanked down.
+
+## Calculator — ASCII ↔ HEX ↔ BINARY
+
+One window, three tabs, three tables, written from scratch with no dependencies. Type in any tab and the other two recalculate live:
+
+| Tab | Accepts | Copy gives |
+| --- | --- | --- |
+| ASCII | any text (UTF-8 encoded) | the text |
+| HEX | `0x41, 0x42` · `4142` · `41 42` | `0x41, 0x42` |
+| BINARY | `0100_0001 0100_0010` · `0100000101000010` | `0100_0001 0100_0010` |
+
+Hex is `0x` + two uppercase digits, separated by `", "`. Binary groups each byte into nibbles with an underscore (`0100_0001`) and separates bytes with a space. Each tab also has a byte-by-byte table and its own **Copy** button.
 
 ## Debugger (Unicorn Engine WASM)
 
@@ -42,6 +60,7 @@ python3 dev/build.py
 node dev/test-core.js
 node dev/test-ui.js       # requires jsdom
 node dev/test-workspace.js # requires jsdom; rename / import / layout
+node dev/test-deck.js     # requires jsdom; tiling deck + calculator + crash
 node dev/test-debug.js    # requires jsdom; end-to-end NASM+ld+Unicorn WASM tests
 ```
 

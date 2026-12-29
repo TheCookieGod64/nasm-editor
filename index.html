@@ -176,6 +176,146 @@
   .dbg-bp input { flex: 1; }
   .dbg-bp button { padding: 6px 8px; font-size: 11px; }
   #gutter div.dbg-cur { background: rgba(255,42,122,.35); color: #fff; box-shadow: inset 2px 0 #ff2a7a; }
+
+  /* ---------------- toolbar ---------------- */
+  .toolbar { max-width: 1400px; margin: 0 auto; padding: 0 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .tb-logo { color: #ff2a7a; font-weight: 700; text-shadow: 0 0 8px rgba(255,42,122,.8); }
+  .tb-title { font-size: 12px; letter-spacing: 3px; color: #00e5ff; font-weight: 700; }
+  .tb-hint { font-size: 11px; color: #8f83b8; }
+  .tb-spacer { flex: 1 1 auto; }
+  .tb-btn { padding: 5px 11px; font-size: 11px; flex: none; }
+  .tb-btn.on { border-color: #69f0ae; color: #69f0ae; background: rgba(105,240,174,.14);
+	text-shadow: 0 0 6px rgba(105,240,174,.7); box-shadow: 0 0 14px rgba(105,240,174,.4); }
+
+  /* ---------------- tiling deck: every panel is a window ---------------- */
+  .deck { max-width: 1400px; margin: 0 auto; padding: 16px; display: grid; gap: 16px;
+	grid-template-columns: 250px repeat(4, minmax(0,1fr)) 280px;
+	grid-template-rows: auto auto auto;
+	grid-template-areas:
+	  "explorer editor   editor   editor   editor   compile"
+	  "explorer editor   editor   editor   editor   link"
+	  "explorer terminal terminal calc     calc     debug"; }
+  @media (max-width: 1180px) {
+	.deck { grid-template-columns: 240px repeat(2, minmax(0,1fr));
+	  grid-template-areas:
+		"explorer editor   compile"
+		"explorer editor   link"
+		"explorer terminal debug"
+		"calc     calc     calc"; }
+  }
+  @media (max-width: 760px) {
+	.deck { grid-template-columns: minmax(0,1fr);
+	  grid-template-areas: "explorer" "editor" "terminal" "calc" "compile" "link" "debug"; }
+	.tb-hint { display: none; }
+  }
+  .win { background: linear-gradient(180deg, rgba(23,12,48,.88), rgba(9,5,26,.95));
+	border: 1px solid rgba(0,229,255,.45); border-radius: 6px;
+	box-shadow: 0 0 16px rgba(0,229,255,.14), inset 0 0 30px rgba(147,51,234,.07);
+	display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
+  .winbar { display: flex; align-items: center; gap: 7px; padding: 7px 11px; flex: none;
+	border-bottom: 1px solid rgba(147,51,234,.35); border-radius: 6px 6px 0 0;
+	background: linear-gradient(180deg, rgba(0,229,255,.07), transparent); }
+  .winbar .wintitle { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #00e5ff;
+	font-weight: 700; text-shadow: 0 0 8px rgba(0,229,255,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .winbar .wintitle .step { color: #ff2a7a; border: 1px solid #ff2a7a; border-radius: 3px; padding: 0 5px; margin-right: 6px;
+	font-size: 10px; text-shadow: 0 0 8px rgba(255,42,122,.8); box-shadow: 0 0 8px rgba(255,42,122,.35); }
+  .winbar .winspacer { flex: 1 1 auto; min-width: 4px; }
+  .winbar .winmeta { font-size: 10px; color: #8f83b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .winbar .fname { font-size: 12px; font-weight: 700; color: #ff7ab0; text-shadow: 0 0 6px rgba(255,42,122,.5);
+	max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .winbar .rename-in { width: auto; max-width: 34%; font-size: 12px; }
+  .winbar .wb-btn { padding: 2px 7px; font-size: 11px; flex: none; }
+  .winbar select { width: auto; font-size: 11px; padding: 3px 6px; flex: none; }
+  .winbody { padding: 12px 14px; overflow: auto; flex: 1 1 auto; min-height: 0; }
+  .winbody > .hint { margin: 8px 0 0; }
+  /* panes that stretch to fill their slot instead of leaving dead space */
+  .termbody, .editbody { display: flex; flex-direction: column; }
+  .termbody #term { flex: 1 1 auto; height: auto; min-height: 200px; }
+  .editbody .codebox { flex: 1 1 auto; max-height: none; min-height: 320px; }
+  .calcbody .ctablewrap { flex: 1 1 auto; max-height: none; min-height: 80px; }
+
+  /* edit mode: title bars become grab handles */
+  .deck.editing .winbar { cursor: grab; touch-action: none; }
+  .deck.editing .winbar:active { cursor: grabbing; }
+  .deck.editing .win { border-color: rgba(255,42,122,.55);
+	box-shadow: 0 0 18px rgba(255,42,122,.16), inset 0 0 30px rgba(255,42,122,.05); }
+  .deck.editing .winbar::after { content: '\2839'; color: #ff2a7a; font-size: 12px; margin-left: 2px; flex: none;
+	text-shadow: 0 0 8px rgba(255,42,122,.8); }
+  body.dragging-win { user-select: none; }
+  body.dragging-win * { cursor: grabbing !important; }
+  .win.dragging { border-color: #ff2a7a; opacity: .97;
+	box-shadow: 0 26px 64px rgba(0,0,0,.72), 0 0 36px rgba(255,42,122,.55); }
+  .win.droptarget { outline: 2px dashed #69f0ae; outline-offset: 3px; }
+  .win.droptarget .winbar { background: linear-gradient(180deg, rgba(105,240,174,.24), transparent); }
+  @keyframes wobble {
+	0%   { transform: scale(1.05) rotate(-.7deg); }
+	30%  { transform: scale(.972) rotate(.45deg); }
+	58%  { transform: scale(1.014) rotate(-.22deg); }
+	80%  { transform: scale(.995) rotate(.08deg); }
+	100% { transform: scale(1) rotate(0deg); }
+  }
+  .win.landed { animation: wobble .46s cubic-bezier(.34,1.56,.64,1); }
+
+  /* ---------------- calculator ---------------- */
+  .calcbody { padding: 10px 12px; display: flex; flex-direction: column; min-height: 0; }
+  .calctabs { display: flex; gap: 5px; align-items: center; flex: none; margin-bottom: 9px; flex-wrap: wrap; }
+  .ctab { padding: 4px 11px; font-size: 11px; border-radius: 3px; letter-spacing: 1.5px; flex: none; }
+  .ctab.on { border-color: #69f0ae; color: #69f0ae; background: rgba(105,240,174,.16);
+	text-shadow: 0 0 8px rgba(105,240,174,.8); box-shadow: 0 0 14px rgba(105,240,174,.45); }
+  .cbtn { padding: 3px 9px; font-size: 10px; flex: none; }
+  .cbtn.flash { border-color: #69f0ae; color: #69f0ae; background: rgba(105,240,174,.22); }
+  .cpane { display: none; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+  .cpane.on { display: flex; }
+  .clab { margin: 0 0 4px; font-size: 10px; }
+  .cin { width: 100%; padding: 7px 9px; border: 1px solid #4c1d95; border-radius: 3px; font-size: 13px;
+	background: #05030f; color: #a5f3fc; font-family: inherit; resize: vertical;
+	box-shadow: inset 0 0 10px rgba(0,0,0,.6); }
+  .cin:focus { outline: none; border-color: #00e5ff; box-shadow: 0 0 10px rgba(0,229,255,.45); }
+  .crow { display: flex; align-items: center; gap: 8px; margin: 7px 0 6px; }
+  .cstat { font-size: 10px; color: #8f83b8; letter-spacing: 1px; text-transform: uppercase; }
+  .ctablewrap { overflow: auto; max-height: 186px; border: 1px solid rgba(147,51,234,.3); border-radius: 3px; }
+  .ctable { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  .ctable th { position: sticky; top: 0; background: #120a26; color: #b388ff; font-size: 10px;
+	letter-spacing: 1.5px; text-transform: uppercase; text-align: left; padding: 5px 8px;
+	border-bottom: 1px solid rgba(147,51,234,.4); white-space: nowrap; }
+  .ctable td { padding: 3px 8px; color: #c9c2e8; border-bottom: 1px solid rgba(147,51,234,.13); white-space: nowrap; }
+  .ctable tr:nth-child(even) td { background: rgba(147,51,234,.05); }
+  .ctable td.i { color: #6a5acd; }
+  .ctable td.h { color: #ffb020; }
+  .ctable td.b { color: #69f0ae; letter-spacing: .5px; }
+  .ctable td.c { color: #00e5ff; font-weight: 700; }
+  .ctable td.d { color: #9a8bc7; }
+  .ctable tr.emptyrow td { color: #6b7280; text-align: center; padding: 14px; font-style: italic; }
+
+  /* ---------------- crash screen ---------------- */
+  #crashScreen { position: fixed; inset: 0; z-index: 99999; background: #05030f;
+	display: flex; align-items: center; justify-content: center; padding: 24px; }
+  #crashScreen::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+	background: repeating-linear-gradient(0deg, rgba(0,0,0,.35) 0 2px, transparent 2px 4px);
+	animation: crashflick .18s steps(2) infinite; }
+  @keyframes crashflick { 0% { opacity: .45; } 100% { opacity: .85; } }
+  .crashbox { max-width: 780px; width: 100%; border: 1px solid #ff2a7a; border-radius: 6px;
+	background: linear-gradient(180deg, rgba(48,6,26,.95), rgba(9,2,10,.98));
+	box-shadow: 0 0 60px rgba(255,42,122,.5), inset 0 0 60px rgba(255,42,122,.1);
+	padding: 26px 26px 22px; position: relative; z-index: 1; }
+  .crashmsg { font-size: clamp(38px, 9vw, 84px); font-weight: 800; letter-spacing: 6px; text-align: center;
+	color: #ff2a7a; text-shadow: 0 0 18px rgba(255,42,122,.9), 0 0 60px rgba(255,42,122,.5);
+	animation: crashglitch .32s steps(3) infinite; }
+  @keyframes crashglitch {
+	0%   { transform: translate(0,0); }
+	33%  { transform: translate(-3px,1px) skewX(-2deg); }
+	66%  { transform: translate(3px,-1px) skewX(2deg); }
+	100% { transform: translate(0,0); }
+  }
+  .crashsub { text-align: center; font-size: 12px; letter-spacing: 3px; text-transform: uppercase;
+	color: #ff7ab0; margin: 6px 0 16px; }
+  .crashlog { background: #020108; border: 1px solid rgba(255,42,122,.35); border-radius: 4px;
+	color: #ff5370; font-size: 11px; line-height: 1.6; padding: 12px 14px; margin: 0 0 16px;
+	white-space: pre-wrap; max-height: 210px; overflow: auto; }
+  .crashlog .ok { color: #69f0ae; }
+  .crashlog .dim { color: #8f83b8; }
+  .crashrow { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  body.crashed { overflow: hidden; }
 </style>
 </head>
 <body>
@@ -184,11 +324,23 @@
   <h1><span class="hsign">&gt;</span> NASM EDITOR</h1>
 </header>
 
-<main>
-  <section>
-	<div class="card explorer">
+<div class="toolbar">
+  <span class="tb-hint mono" id="layoutHint">tiling layout — sleep een titelbalk in edit mode om vensters te wisselen</span>
+  <span class="tb-spacer"></span>
+  <button type="button" id="editBtn" class="secondary tb-btn" title="Toggle edit mode (E)">✥ Edit layout</button>
+  <button type="button" id="resetLayoutBtn" class="secondary tb-btn" title="Reset the layout">↺ Reset</button>
+</div>
+
+<div class="deck" id="deck">
+
+  <div class="win" id="winExplorer" style="grid-area: explorer">
+	<div class="winbar">
+	  <span class="wintitle">Explorer</span>
+	  <span class="winspacer"></span>
+	  <span class="winmeta mono" id="expCount">0</span>
+	</div>
+	<div class="winbody explorer">
 	  <div class="exp-head">
-		<span>Explorer</span>
 		<span class="exp-actions">
 		  <button type="button" id="newFileBtn" class="secondary exp-btn" title="New file">+ File</button>
 		  <button type="button" id="importBtn" class="secondary exp-btn" title="Import files from your PC (or drop them here)">⇪ Import</button>
@@ -206,19 +358,21 @@
 	  <div class="note" id="runNote"></div>
 	  <p class="hint">Only this workspace exists here — nothing else. Click a source file to open it in the editor; click a binary to inspect and download it.</p>
 	</div>
-  </section>
+  </div>
 
-  <section>
-	<div class="card">
-	  <div class="editorbar">
-		<span class="fname mono" id="fname">main.asm</span>
-		<button type="button" id="renameBtn" class="secondary" title="Rename the open file (F2)">&#9998; Rename</button>
-		<select id="example" title="Load an example">
-		  <option value="hello">Example: Hello, world!</option>
-		  <option value="sum">Example: Sum 1..100</option>
-		  <option value="echo">Example: Echo input</option>
-		</select>
-	  </div>
+  <div class="win" id="winEditor" style="grid-area: editor">
+	<div class="winbar">
+	  <span class="wintitle">Editor</span>
+	  <span class="winspacer"></span>
+	  <span class="fname mono" id="fname">main.asm</span>
+	  <button type="button" id="renameBtn" class="secondary wb-btn" title="Rename the open file (F2)">&#9998;</button>
+	  <select id="example" title="Load an example">
+		<option value="hello">Example: Hello, world!</option>
+		<option value="sum">Example: Sum 1..100</option>
+		<option value="echo">Example: Echo input</option>
+	  </select>
+	</div>
+	<div class="winbody editbody">
 	  <div class="codebox" id="codebox">
 		<div class="coderow">
 		  <div id="gutter" class="mono codefont"></div>
@@ -228,11 +382,17 @@
 		  </div>
 		</div>
 	  </div>
-	  <p class="hint">NASM syntax · <span class="mono">;</span> starts a comment · Tab inserts one tab byte (0x09) — boom, minuscule optimization. Rename the open file with <b>✎ Rename</b> or <span class="mono">F2</span>. Your code is saved in this browser automatically.</p>
+	  <p class="hint">NASM syntax · <span class="mono">;</span> starts a comment · Tab inserts one tab byte (0x09). Rename with <b>✎</b> or <span class="mono">F2</span>.</p>
 	</div>
+  </div>
 
-	<div class="card termcard">
-	  <h2>Terminal <span>— nasm / ld / gcc / debug and a few shell basics. Type <span class="mono">help</span> for the list.</span></h2>
+  <div class="win" id="winTerminal" style="grid-area: terminal">
+	<div class="winbar">
+	  <span class="wintitle">Terminal</span>
+	  <span class="winspacer"></span>
+	  <span class="winmeta mono">nasm / ld / gcc / debug</span>
+	</div>
+	<div class="winbody termbody">
 	  <pre id="term"></pre>
 	  <div class="termin">
 		<span class="prompt mono">$</span>
@@ -241,12 +401,57 @@
 		<button id="clearBtn" class="secondary">Clear</button>
 	  </div>
 	</div>
+  </div>
 
-  </section>
+  <div class="win" id="winCalc" style="grid-area: calc">
+	<div class="winbar">
+	  <span class="wintitle">ASCII ↔ HEX ↔ BINARY</span>
+	  <span class="winspacer"></span>
+	  <span class="winmeta mono">handwritten · 0 deps</span>
+	</div>
+	<div class="winbody calcbody">
+	  <div class="calctabs" role="tablist" aria-label="Calculator representation">
+		<button type="button" class="ctab on" data-ctab="ascii" role="tab" aria-selected="true">ASCII</button>
+		<button type="button" class="ctab" data-ctab="hex" role="tab" aria-selected="false">HEX</button>
+		<button type="button" class="ctab" data-ctab="bin" role="tab" aria-selected="false">BINARY</button>
+		<span class="winspacer"></span>
+		<button type="button" id="calcClear" class="secondary cbtn" title="Clear">✕</button>
+	  </div>
+	  <div class="cpane on" data-cpane="ascii">
+		<label class="clab" for="calcAsciiIn">text — alles hieronder herberekend</label>
+		<textarea id="calcAsciiIn" class="cin mono" rows="2" spellcheck="false" placeholder="Hello, World!"></textarea>
+		<div class="crow">
+		  <span class="cstat mono" id="calcAsciiStat">0 bytes</span>
+		  <button type="button" class="secondary cbtn" id="calcAsciiCopy">Copy</button>
+		</div>
+		<div class="ctablewrap"><table class="ctable mono" id="calcAsciiTable"></table></div>
+	  </div>
+	  <div class="cpane" data-cpane="hex">
+		<label class="clab" for="calcHexIn">hex — 0x41, 0x42 · of 4142 · tolerant</label>
+		<textarea id="calcHexIn" class="cin mono" rows="2" spellcheck="false" placeholder="0x48, 0x65, 0x6C, 0x6C, 0x6F"></textarea>
+		<div class="crow">
+		  <span class="cstat mono" id="calcHexStat">0 bytes</span>
+		  <button type="button" class="secondary cbtn" id="calcHexCopy">Copy</button>
+		</div>
+		<div class="ctablewrap"><table class="ctable mono" id="calcHexTable"></table></div>
+	  </div>
+	  <div class="cpane" data-cpane="bin">
+		<label class="clab" for="calcBinIn">binary — 0100_0001 0100_0010</label>
+		<textarea id="calcBinIn" class="cin mono" rows="2" spellcheck="false" placeholder="0100_1000 0110_0101"></textarea>
+		<div class="crow">
+		  <span class="cstat mono" id="calcBinStat">0 bytes</span>
+		  <button type="button" class="secondary cbtn" id="calcBinCopy">Copy</button>
+		</div>
+		<div class="ctablewrap"><table class="ctable mono" id="calcBinTable"></table></div>
+	  </div>
+	</div>
+  </div>
 
-  <aside>
-	<div class="card">
-	  <h2><span class="step">1</span>Compile with NASM</h2>
+  <div class="win" id="winCompile" style="grid-area: compile">
+	<div class="winbar">
+	  <span class="wintitle"><span class="step">1</span>Compile with NASM</span>
+	</div>
+	<div class="winbody">
 	  <label for="infile">Input file</label>
 	  <input type="text" id="infile" value="main.asm" class="mono">
 	  <label for="format">Format</label>
@@ -263,11 +468,15 @@
 	  <div class="row">
 		<button id="compileBtn">Compile with NASM</button>
 	  </div>
-	  <p class="hint">This step is wrapped: just fill in the fields above. The exact command is shown and sent to the terminal below. A flat .bin auto-downloads.</p>
+	  <p class="hint">Just fill in the fields above. The exact command is shown and sent to the terminal. A flat .bin auto-downloads.</p>
 	</div>
+  </div>
 
-	<div class="card">
-	  <h2><span class="step">2</span>Link binary</h2>
+  <div class="win" id="winLink" style="grid-area: link">
+	<div class="winbar">
+	  <span class="wintitle"><span class="step">2</span>Link binary</span>
+	</div>
+	<div class="winbody">
 	  <label for="linkdriver">Linker</label>
 	  <select id="linkdriver">
 		<option value="ld" selected>ld</option>
@@ -284,12 +493,16 @@
 		<button id="linkBtn">Link</button>
 		<span class="autonote">auto-downloads the binary</span>
 	  </div>
-	  <p class="hint" id="linkHint">Same wrapped style as step 1. Prefer typing it yourself? The terminal below takes full <span class="mono">ld</span>/<span class="mono">gcc</span> commands too.</p>
+	  <p class="hint" id="linkHint">Prefer typing it yourself? The terminal takes full <span class="mono">ld</span>/<span class="mono">gcc</span> commands too.</p>
 	</div>
+  </div>
 
-	<div class="card">
-	  <h2><span class="step">3</span>Debug with Unicorn WASM</h2>
-	  <p class="hint">Real x86-64 CPU emulation in WebAssembly — single-step, breakpoints, registers, stack and syscalls, 100% offline. You can also drive it from the terminal with <span class="mono">debug</span>.</p>
+  <div class="win" id="winDebug" style="grid-area: debug">
+	<div class="winbar">
+	  <span class="wintitle"><span class="step">3</span>Debug with Unicorn WASM</span>
+	</div>
+	<div class="winbody" style="max-height:520px">
+	  <p class="hint">Real x86-64 CPU emulation in WebAssembly — single-step, breakpoints, registers, stack and syscalls, 100% offline. Also drivable from the terminal with <span class="mono">debug</span>.</p>
 	  <div class="dbg-status mono" id="dbgStatus">Idle — press "Load &amp; Debug" to load the editor's code.</div>
 	  <div class="dbg-row">
 		<button id="loadDbgBtn">Load &amp; Debug</button>
@@ -317,8 +530,9 @@
 	  <pre class="dbg-pre out mono" id="dbgOut"></pre>
 	  <div class="dbg-status mono" id="dbgMeta"></div>
 	</div>
-  </aside>
-</main>
+  </div>
+
+</div>
 
 <div class="termwrap">
   <div class="card roast">
@@ -707,6 +921,8 @@ var MUnicorn=(()=>{var _scriptName=globalThis.document?.currentScript?.src;retur
 	var ul = $('filelist');
 	ul.innerHTML = '';
 	var names = Array.from(files.keys()).sort();
+	var ec = $('expCount');
+	if (ec) ec.textContent = names.length + (names.length === 1 ? ' file' : ' files');
 	if (!names.length) {
 	  var li0 = document.createElement('li');
 	  li0.textContent = 'Empty workspace';
@@ -1496,6 +1712,339 @@ var dbg = (function () {
 window.NasmDebugger = dbg;
 
 
+  /* ================= tiling deck: edit mode + drag to swap ================= */
+  var deck = $('deck');
+  var editMode = false;
+  var HOME_SLOTS = { winExplorer: 'explorer', winEditor: 'editor', winTerminal: 'terminal',
+					 winCalc: 'calc', winCompile: 'compile', winLink: 'link', winDebug: 'debug' };
+
+  function wobble(el) {
+	el.classList.remove('landed');
+	void el.offsetWidth;                       // restart the animation
+	el.classList.add('landed');
+	setTimeout(function () { el.classList.remove('landed'); }, 520);
+  }
+  function saveLayout() {
+	var m = {};
+	Array.prototype.forEach.call(deck.querySelectorAll('.win'), function (w) { m[w.id] = w.style.gridArea; });
+	store('layout', JSON.stringify(m));
+  }
+  function restoreLayout() {
+	var s = load('layout');
+	if (!s) return;
+	try {
+	  var m = JSON.parse(s);
+	  Array.prototype.forEach.call(deck.querySelectorAll('.win'), function (w) {
+		if (m[w.id] && /^[a-z]+$/i.test(m[w.id])) w.style.gridArea = m[w.id];
+	  });
+	} catch (e) { /* broken layout dump — keep the default */ }
+  }
+  function resetLayout() {
+	Array.prototype.forEach.call(deck.querySelectorAll('.win'), function (w) {
+	  if (HOME_SLOTS[w.id]) w.style.gridArea = HOME_SLOTS[w.id];
+	});
+	store('layout', '');
+	Array.prototype.forEach.call(deck.querySelectorAll('.win'), wobble);
+  }
+  function setEditMode(on) {
+	editMode = !!on;
+	deck.classList.toggle('editing', editMode);
+	$('editBtn').classList.toggle('on', editMode);
+	$('editBtn').textContent = editMode ? '\u2713 Done' : '\u2725 Edit layout';
+	$('layoutHint').textContent = editMode
+	  ? 'sleep een titelbalk en laat los over een ander venster — ze wisselen van plek'
+	  : 'tiling layout — sleep een titelbalk in edit mode om vensters te wisselen';
+	store('editMode', editMode ? '1' : '0');
+  }
+  $('editBtn').addEventListener('click', function () { setEditMode(!editMode); });
+  $('resetLayoutBtn').addEventListener('click', resetLayout);
+  document.addEventListener('keydown', function (e) {
+	var t = e.target;
+	if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+	if (e.key === 'e' || e.key === 'E') { e.preventDefault(); setEditMode(!editMode); }
+	else if (e.key === 'Escape' && editMode) { setEditMode(false); }
+  });
+
+  var drag = null;
+  function onBarDown(e) {
+	if (!editMode || e.button !== 0) return;
+	if (e.target.closest('button, input, textarea, select, a')) return;
+	var win = e.currentTarget.closest('.win');
+	if (!win) return;
+	e.preventDefault();
+	var r = win.getBoundingClientRect();
+	drag = { win: win, ox: e.clientX - r.left, oy: e.clientY - r.top,
+			 baseX: r.left, baseY: r.top, lastX: e.clientX, tilt: 0, target: null };
+	win.style.zIndex = '9000';
+	win.classList.add('dragging');
+	document.body.classList.add('dragging-win');
+	window.addEventListener('pointermove', onDragMove);
+	window.addEventListener('pointerup', onDragUp);
+	window.addEventListener('pointercancel', onDragUp);
+  }
+  function findDropTarget(x, y) {
+	var wins = deck.querySelectorAll('.win'), best = null, bestScore = Infinity;
+	for (var i = 0; i < wins.length; i++) {
+	  var w = wins[i];
+	  if (w === drag.win) continue;
+	  var r = w.getBoundingClientRect();
+	  if (!r.width || !r.height) continue;
+	  var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+	  var d = Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+	  var inside = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+	  var score = inside ? d : d + 1000000;
+	  if (score < bestScore) { bestScore = score; best = w; }
+	}
+	return best;
+  }
+  function onDragMove(e) {
+	if (!drag) return;
+	var w = drag.win;
+	var x = e.clientX - drag.ox, y = e.clientY - drag.oy;
+	var vx = e.clientX - drag.lastX;
+	drag.lastX = e.clientX;
+	drag.tilt = drag.tilt * 0.7 + Math.max(-7, Math.min(7, vx * 0.55)) * 0.3;
+	w.style.transform = 'translate(' + (x - drag.baseX).toFixed(1) + 'px,' + (y - drag.baseY).toFixed(1) +
+						'px) rotate(' + drag.tilt.toFixed(2) + 'deg) scale(1.02)';
+	var t = findDropTarget(e.clientX, e.clientY);
+	if (t !== drag.target) {
+	  if (drag.target) drag.target.classList.remove('droptarget');
+	  drag.target = t;
+	  if (t) t.classList.add('droptarget');
+	}
+  }
+  function onDragUp() {
+	if (!drag) return;
+	var w = drag.win, t = drag.target;
+	w.classList.remove('dragging');
+	if (t) t.classList.remove('droptarget');
+	w.style.zIndex = '';
+	w.style.transform = '';
+	document.body.classList.remove('dragging-win');
+	window.removeEventListener('pointermove', onDragMove);
+	window.removeEventListener('pointerup', onDragUp);
+	window.removeEventListener('pointercancel', onDragUp);
+	drag = null;
+	if (t) {
+	  var a = w.style.gridArea, b = t.style.gridArea;
+	  w.style.gridArea = b;
+	  t.style.gridArea = a;
+	  wobble(w);
+	  wobble(t);
+	  saveLayout();
+	}
+  }
+  Array.prototype.forEach.call(deck.querySelectorAll('.winbar'), function (bar) {
+	bar.addEventListener('pointerdown', onBarDown);
+  });
+
+  /* ================= ASCII / HEX / BINARY calculator ================= */
+  var CALC = { tab: 'ascii', bytes: [] };
+  var CALC_MAX = 512;
+  var calcTabs = { ascii: $('calcAsciiTable'), hex: $('calcHexTable'), bin: $('calcBinTable') };
+  var calcInputs = { ascii: $('calcAsciiIn'), hex: $('calcHexIn'), bin: $('calcBinIn') };
+  var calcStats = { ascii: $('calcAsciiStat'), hex: $('calcHexStat'), bin: $('calcBinStat') };
+
+  function hex2(b) { return '0x' + b.toString(16).padStart(2, '0').toUpperCase(); }
+  function nib(b) { var s = b.toString(2).padStart(8, '0'); return s.slice(0, 4) + '_' + s.slice(4); }
+  function fmtHex(bytes) { return bytes.map(hex2).join(', '); }
+  function fmtBin(bytes) { return bytes.map(nib).join(' '); }
+  function fmtAscii(bytes) {
+	try { return new TextDecoder('utf-8').decode(new Uint8Array(bytes)); }
+	catch (e) { return bytes.map(function (b) { return String.fromCharCode(b); }).join(''); }
+  }
+  function showChar(b) {
+	if (b === 0) return '\\0';
+	if (b === 9) return '\\t';
+	if (b === 10) return '\\n';
+	if (b === 13) return '\\r';
+	if (b >= 32 && b < 127) return String.fromCharCode(b);
+	return '\u00b7';
+  }
+  function parseAscii(s) { return Array.from(new TextEncoder().encode(String(s || ''))); }
+  function parseHex(s) {
+	var clean = String(s || '').replace(/0x/gi, ' ').replace(/[^0-9a-fA-F]+/g, ' ');
+	var out = [];
+	clean.split(/\s+/).forEach(function (t) {
+	  if (!t) return;
+	  if (t.length % 2) t = '0' + t;
+	  for (var i = 0; i < t.length; i += 2) out.push(parseInt(t.substr(i, 2), 16));
+	});
+	return out;
+  }
+  function parseBin(s) {
+	// 0b-prefixed first, then drop the nibble underscores *before* splitting,
+	// otherwise "0100_0001" would break into two 4-bit tokens.
+	var clean = String(s || '').replace(/0b/gi, ' ').replace(/_/g, '').replace(/[^01]+/g, ' ');
+	var out = [];
+	clean.split(/\s+/).forEach(function (t) {
+	  if (!t) return;
+	  var full = t.length - (t.length % 8);
+	  for (var i = 0; i < full; i += 8) out.push(parseInt(t.substr(i, 8), 2));
+	  if (full < t.length) out.push(parseInt(t.slice(full), 2));
+	});
+	return out;
+  }
+  function renderCalcTable(kind, bytes) {
+	var cols, rows = [], cls;
+	if (kind === 'ascii') {
+	  cols = ['#', 'char', 'dec', 'hex']; cls = ['i', 'c', 'd', 'h'];
+	  bytes.forEach(function (b, i) { rows.push([i, showChar(b), b, hex2(b)]); });
+	} else if (kind === 'hex') {
+	  cols = ['#', 'hex', 'dec', 'char']; cls = ['i', 'h', 'd', 'c'];
+	  bytes.forEach(function (b, i) { rows.push([i, hex2(b), b, showChar(b)]); });
+	} else {
+	  cols = ['#', 'binary', 'hex', 'char']; cls = ['i', 'b', 'h', 'c'];
+	  bytes.forEach(function (b, i) { rows.push([i, nib(b), hex2(b), showChar(b)]); });
+	}
+	var h = '<thead><tr>' + cols.map(function (c) { return '<th>' + c + '</th>'; }).join('') +
+			'</tr></thead><tbody>';
+	if (!rows.length) {
+	  h += '<tr class="emptyrow"><td colspan="' + cols.length + '">nothing yet \u2014 type in any tab</td></tr>';
+	} else {
+	  rows.forEach(function (r) {
+		h += '<tr>' + r.map(function (v, k) {
+		  return '<td class="' + cls[k] + '">' + escHtml(String(v)) + '</td>';
+		}).join('') + '</tr>';
+	  });
+	}
+	calcTabs[kind].innerHTML = h + '</tbody>';
+  }
+  function calcRender(source) {
+	var bytes = CALC.bytes.slice(0, CALC_MAX);
+	if (source !== 'ascii') calcInputs.ascii.value = fmtAscii(bytes);
+	if (source !== 'hex') calcInputs.hex.value = fmtHex(bytes);
+	if (source !== 'bin') calcInputs.bin.value = fmtBin(bytes);
+	var label = bytes.length + (bytes.length === 1 ? ' byte' : ' bytes');
+	calcStats.ascii.textContent = label;
+	calcStats.hex.textContent = label;
+	calcStats.bin.textContent = label;
+	renderCalcTable('ascii', bytes);
+	renderCalcTable('hex', bytes);
+	renderCalcTable('bin', bytes);
+	store('calc', JSON.stringify({ tab: CALC.tab, ascii: calcInputs.ascii.value }));
+  }
+  function selectCalcTab(k) {
+	CALC.tab = k;
+	Array.prototype.forEach.call(document.querySelectorAll('.ctab'), function (b) {
+	  var on = b.getAttribute('data-ctab') === k;
+	  b.classList.toggle('on', on);
+	  b.setAttribute('aria-selected', on ? 'true' : 'false');
+	});
+	Array.prototype.forEach.call(document.querySelectorAll('.cpane'), function (p) {
+	  p.classList.toggle('on', p.getAttribute('data-cpane') === k);
+	});
+	calcRender(null);
+  }
+  ['ascii', 'hex', 'bin'].forEach(function (kind) {
+	calcInputs[kind].addEventListener('input', function () {
+	  CALC.tab = kind;
+	  var raw = calcInputs[kind].value;
+	  CALC.bytes = kind === 'ascii' ? parseAscii(raw) : kind === 'hex' ? parseHex(raw) : parseBin(raw);
+	  calcRender(kind);
+	  checkEgg(CALC.bytes);
+	});
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.ctab'), function (btn) {
+	btn.addEventListener('click', function () { selectCalcTab(btn.getAttribute('data-ctab')); });
+  });
+  $('calcClear').addEventListener('click', function () {
+	CALC.bytes = [];
+	calcRender(null);
+	calcInputs[CALC.tab].focus();
+  });
+
+  function legacyCopy(str) {
+	try {
+	  var ta = document.createElement('textarea');
+	  ta.value = str;
+	  ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+	  document.body.appendChild(ta);
+	  ta.select();
+	  var ok = document.execCommand('copy');
+	  ta.remove();
+	  return ok;
+	} catch (e) { return false; }
+  }
+  function copyText(str, btn) {
+	var done = function () {
+	  var old = btn.textContent;
+	  btn.classList.add('flash');
+	  btn.textContent = 'Copied!';
+	  setTimeout(function () { btn.textContent = old; btn.classList.remove('flash'); }, 900);
+	};
+	if (!str) { log('copy: nothing to copy yet', 'err'); return; }
+	if (navigator.clipboard && navigator.clipboard.writeText) {
+	  navigator.clipboard.writeText(str).then(done, function () { if (legacyCopy(str)) done(); });
+	} else if (legacyCopy(str)) done();
+	else log('copy: clipboard unavailable here \u2014 select the text manually', 'err');
+  }
+  $('calcAsciiCopy').addEventListener('click', function () { copyText(fmtAscii(CALC.bytes), this); });
+  $('calcHexCopy').addEventListener('click', function () { copyText(fmtHex(CALC.bytes), this); });
+  $('calcBinCopy').addEventListener('click', function () { copyText(fmtBin(CALC.bytes), this); });
+
+  /* ================= easter eggs + the crash ================= */
+  var EGG_NOICE = [0x64, 0x69, 0x68];   // "dih"
+  var EGG_BAKA = [0x30];                // "0"
+  var eggFired = false;
+  function sameBytes(a, b) {
+	return a.length === b.length && a.every(function (v, i) { return v === b[i]; });
+  }
+  function checkEgg(bytes) {
+	if (eggFired || !bytes.length) return;
+	if (sameBytes(bytes, EGG_NOICE)) { eggFired = true; crash('Noice'); }
+	else if (sameBytes(bytes, EGG_BAKA)) { eggFired = true; crash('Baka!'); }
+  }
+  function saveAll() {
+	store('code', editor.value);
+	store('term-history', JSON.stringify(history.slice(-50)));
+	store('calc', JSON.stringify({ tab: CALC.tab, ascii: calcInputs.ascii.value }));
+	store('editMode', editMode ? '1' : '0');
+	saveLayout();
+  }
+  function crash(msg) {
+	saveAll();
+	var stamp = new Date().toISOString();
+	store('crashdump', JSON.stringify({ at: stamp, msg: msg, bytes: CALC.bytes.slice(0, 64) }));
+	log(msg.toUpperCase() + ' \u2014 saving everything, then crashing\u2026', 'err');
+	var hex = fmtHex(CALC.bytes.slice(0, 8));
+	var lines = [
+	  '<span class="dim">[0.000000]</span> nasm-editor: input vector accepted: ' + escHtml(hex),
+	  '<span class="dim">[0.000001]</span> nasm-editor: egg handler matched \u2192 <b>' + escHtml(msg) + '</b>',
+	  '<span class="ok">[0.000002] workspace, layout, terminal history and calculator state written to localStorage</span>',
+	  '<span class="ok">[0.000003] crash dump saved \u2014 reboot restores everything</span>',
+	  '<span class="dim">[0.000004]</span> nasm-editor: entering unrecoverable state',
+	  '<span class="dim">[0.000005]</span> CPU: 8 @ 3.400GHz  |  MEM: ' + files.size + ' workspace files',
+	  '',
+	  'BUG: unable to handle kernel paging request',
+	  'RIP: 0010:calcCheckEgg+0x2f [nasm-editor]',
+	  'Call Trace:',
+	  ' &lt;TASK&gt;',
+	  '  calcCheckEgg+0x2f/0x80',
+	  '  calcInput+0x41/0x90',
+	  '  event_handler+0x12/0x30',
+	  ' &lt;/TASK&gt;',
+	  '---[ end Kernel panic - not syncing: Fatal exception ]---'
+	].join('\n');
+	var div = document.createElement('div');
+	div.id = 'crashScreen';
+	div.innerHTML =
+	  '<div class="crashbox">' +
+		'<div class="crashmsg">' + escHtml(msg) + '</div>' +
+		'<div class="crashsub">kernel panic \u2014 everything saved, system halted</div>' +
+		'<pre class="crashlog">' + lines + '</pre>' +
+		'<div class="crashrow">' +
+		  '<button type="button" id="crashReboot" class="secondary">\u27f2 Reboot (restores your workspace)</button>' +
+		'</div>' +
+	  '</div>';
+	document.body.appendChild(div);
+	document.body.classList.add('crashed');
+	$('crashReboot').addEventListener('click', function () { location.reload(); });
+	setTimeout(function () {
+	  throw new Error('nasm-editor: fatal exception in calcCheckEgg (' + msg + ')');
+	}, 0);
+  }
+
   // init
   var saved = load('code');
   editor.value = saved !== null && saved.trim() ? saved : HELLO;
@@ -1509,6 +2058,32 @@ window.NasmDebugger = dbg;
   syncEditor();
   selectedFile = activeFile;
   renderExplorer();
+
+  // restore the tiling layout, edit mode, calculator state and any crash dump
+  restoreLayout();
+  if (load('editMode') === '1') setEditMode(true);
+  var restoredCalc = false;
+  var cs = load('calc');
+  if (cs) {
+	try {
+	  var c = JSON.parse(cs);
+	  if (c && typeof c.ascii === 'string' && c.ascii.length) {
+		CALC.bytes = parseAscii(c.ascii);
+		selectCalcTab(c.tab === 'hex' || c.tab === 'bin' ? c.tab : 'ascii');
+		restoredCalc = true;
+	  }
+	} catch (e) { /* fall through to an empty calculator */ }
+  }
+  if (!restoredCalc) { CALC.bytes = []; selectCalcTab('ascii'); }
+  var dump = load('crashdump');
+  if (dump) {
+	try {
+	  var d = JSON.parse(dump);
+	  log('Restored from the crash dump (' + d.msg + ', ' + d.at + '). Workspace, layout and calculator input are back.');
+	} catch (e) {}
+	try { localStorage.removeItem('nasm-editor:crashdump'); } catch (e) {}
+  }
+
   log('NASM editor ready. Write code, press "Compile with NASM", then link it.');
   log('In the terminal you can also type full commands yourself, e.g.:');
   log('  nasm -f elf64 main.asm -o main.o');

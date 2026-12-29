@@ -147,14 +147,15 @@ setTimeout(async () => {
     await tick(400);
     check('drag & drop imports files', names().indexOf('dropped.s') >= 0, JSON.stringify(names()));
 
-    // ---- layout: the terminal sits under the editor, inside <main> ----
-    const termCard = $('term').closest('.card');
-    check('terminal is inside main', !!termCard && !!termCard.closest('main'));
-    const middle = document.querySelector('main section:nth-child(2)');
-    check('terminal is in the editor column', !!middle && middle.contains(termCard));
-    const kids = Array.from(middle.children);
-    check('terminal comes after the editor card', kids.indexOf(termCard) > kids.indexOf($('codebox').closest('.card')));
-    check('terminal is not below </main> any more', !document.querySelector('main + div #term'));
+    // ---- layout: every panel is a window in the tiling deck ----
+    check('terminal is a window in the deck', !!$('winTerminal') && $('winTerminal').contains($('term')));
+    check('editor is a window in the deck', !!$('winEditor') && $('winEditor').contains($('editor')));
+    check('explorer is a window in the deck', !!$('winExplorer') && $('winExplorer').contains($('filelist')));
+    check('seven windows, one slot each, no overlap', (() => {
+      const a = Array.from($('deck').querySelectorAll('.win')).map(w => w.style.gridArea);
+      return a.length === 7 && new Set(a).size === a.length;
+    })());
+    check('the old <main> grid is gone', !document.querySelector('main'));
 
     // ---- terminal keeps up as the output grows ----
     const t0 = $('term').children.length;
