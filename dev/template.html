@@ -287,6 +287,18 @@
   .ctable td.d { color: #9a8bc7; }
   .ctable tr.emptyrow td { color: #6b7280; text-align: center; padding: 14px; font-style: italic; }
 
+  /* ---------------- toast (driven by the message channel) ---------------- */
+  .toast { position: fixed; top: 22px; left: 50%; transform: translateX(-50%); z-index: 99998;
+    padding: 12px 30px; border-radius: 4px; font-size: 22px; font-weight: 800; letter-spacing: 6px;
+    text-transform: uppercase; pointer-events: none;
+    animation: toastin .28s cubic-bezier(.34,1.56,.64,1); }
+  .toast.good { border: 1px solid #69f0ae; background: rgba(6,32,20,.94); color: #69f0ae;
+    text-shadow: 0 0 14px rgba(105,240,174,.9); box-shadow: 0 0 34px rgba(105,240,174,.5); }
+  .toast.bad { border: 1px solid #ff2a7a; background: rgba(40,4,20,.94); color: #ff2a7a;
+    text-shadow: 0 0 14px rgba(255,42,122,.9); box-shadow: 0 0 34px rgba(255,42,122,.5); }
+  .toast.gone { opacity: 0; transform: translateX(-50%) translateY(-14px); transition: all .5s ease-in; }
+  @keyframes toastin { from { opacity: 0; transform: translateX(-50%) translateY(-18px) scale(.9); } }
+
   /* ---------------- crash screen ---------------- */
   #crashScreen { position: fixed; inset: 0; z-index: 99999; background: #05030f;
     display: flex; align-items: center; justify-content: center; padding: 24px; }
@@ -1465,37 +1477,79 @@
   $('calcHexCopy').addEventListener('click', function () { copyText(fmtHex(CALC.bytes), this); });
   $('calcBinCopy').addEventListener('click', function () { copyText(fmtBin(CALC.bytes), this); });
 
-  /* ================= easter eggs + the crash ================= */
+  /* ============ easter eggs: announced on the window's message channel ============ */
   var EGG_NOICE = [0x64, 0x69, 0x68];   // "dih"
   var EGG_BAKA = [0x30];                // "0"
   var eggFired = false;
+
   function sameBytes(a, b) {
     return a.length === b.length && a.every(function (v, i) { return v === b[i]; });
   }
+  // Both eggs go out over window.postMessage rather than poking the DOM
+  // directly, so anything can listen for them:
+  //   window.addEventListener('message', e => console.log(e.data.msg))
+  function emitEgg(msg, bytes) {
+    window.postMessage({
+      source: 'nasm-editor/egg',
+      msg: msg,
+      bytes: bytes.slice(0, 16),
+      at: new Date().toISOString()
+    }, '*');
+  }
   function checkEgg(bytes) {
     if (eggFired || !bytes.length) return;
-    if (sameBytes(bytes, EGG_NOICE)) { eggFired = true; crash('Noice'); }
-    else if (sameBytes(bytes, EGG_BAKA)) { eggFired = true; crash('Baka!'); }
+    if (sameBytes(bytes, EGG_NOICE)) { eggFired = true; emitEgg('Noice', bytes); }
+    else if (sameBytes(bytes, EGG_BAKA)) { eggFired = true; emitEgg('Baka!', bytes); }
   }
+
+  window.addEventListener('message', function (e) {
+    // Only our own channel. The payload is validated below, so a foreign page
+    // posting the same shape can at most raise a toast — it cannot read
+    // anything out of here. (jsdom reports a null-prototype stub rather than
+    // the window object as event.source, hence the origin fallback.)
+    if (e.source !== window && e.origin && e.origin !== location.origin) return;
+    var d = e.data;
+    if (!d || d.source !== 'nasm-editor/egg') return;
+    if (d.msg === 'Noice') { toast('Noice', 'good'); log('Noice'); }
+    else if (d.msg === 'Baka!') { baka(d); }
+  });
+
+  function toast(text, kind) {
+    var t = document.createElement('div');
+    t.className = 'toast ' + (kind === 'good' ? 'good' : 'bad');
+    t.textContent = text;
+    document.body.appendChild(t);
+    setTimeout(function () { t.classList.add('gone'); }, 2600);
+    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 3200);
+    return t;
+  }
+
   function saveAll() {
     store('code', editor.value);
     store('term-history', JSON.stringify(history.slice(-50)));
     store('calc', JSON.stringify({ tab: CALC.tab, ascii: calcInputs.ascii.value }));
     store('editMode', editMode ? '1' : '0');
+    store('crashdump', JSON.stringify({ at: new Date().toISOString(), msg: 'Baka!', bytes: CALC.bytes.slice(0, 64) }));
     saveLayout();
   }
-  function crash(msg) {
-    saveAll();
-    var stamp = new Date().toISOString();
-    store('crashdump', JSON.stringify({ at: stamp, msg: msg, bytes: CALC.bytes.slice(0, 64) }));
-    log(msg.toUpperCase() + ' \u2014 saving everything, then crashing\u2026', 'err');
-    var hex = fmtHex(CALC.bytes.slice(0, 8));
+  function baka() {
+    saveAll();                                   // everything, first
+    toast('Baka!', 'bad');
+    log('Baka! \u2014 saved ' + files.size + ' files, layout, terminal history and calculator state. Closing this tab\u2026', 'err');
+    try { window.close(); } catch (e) { /* some browsers refuse outright */ }
+    // window.close() is only honoured for windows this script opened itself;
+    // a tab the user navigated to is refused by every browser. Fall back.
+    setTimeout(function () {
+      if (!window.closed) panicScreen();
+    }, 150);
+  }
+  function panicScreen() {
     var lines = [
-      '<span class="dim">[0.000000]</span> nasm-editor: input vector accepted: ' + escHtml(hex),
-      '<span class="dim">[0.000001]</span> nasm-editor: egg handler matched \u2192 <b>' + escHtml(msg) + '</b>',
-      '<span class="ok">[0.000002] workspace, layout, terminal history and calculator state written to localStorage</span>',
-      '<span class="ok">[0.000003] crash dump saved \u2014 reboot restores everything</span>',
-      '<span class="dim">[0.000004]</span> nasm-editor: entering unrecoverable state',
+      '<span class="dim">[0.000000]</span> nasm-editor: egg handler matched \u2192 <b>Baka!</b>',
+      '<span class="ok">[0.000001] workspace, layout, terminal history and calculator state written to localStorage</span>',
+      '<span class="ok">[0.000002] crash dump saved \u2014 reboot restores everything</span>',
+      '<span class="dim">[0.000003]</span> nasm-editor: window.close() called',
+      '<span class="dim">[0.000004]</span> browser refused \u2014 scripts may close only the windows they opened themselves',
       '<span class="dim">[0.000005]</span> CPU: 8 @ 3.400GHz  |  MEM: ' + files.size + ' workspace files',
       '',
       'BUG: unable to handle kernel paging request',
@@ -1512,8 +1566,8 @@
     div.id = 'crashScreen';
     div.innerHTML =
       '<div class="crashbox">' +
-        '<div class="crashmsg">' + escHtml(msg) + '</div>' +
-        '<div class="crashsub">kernel panic \u2014 everything saved, system halted</div>' +
+        '<div class="crashmsg">Baka!</div>' +
+        '<div class="crashsub">could not close this tab \u2014 everything saved, system halted</div>' +
         '<pre class="crashlog">' + lines + '</pre>' +
         '<div class="crashrow">' +
           '<button type="button" id="crashReboot" class="secondary">\u27f2 Reboot (restores your workspace)</button>' +
@@ -1523,7 +1577,7 @@
     document.body.classList.add('crashed');
     $('crashReboot').addEventListener('click', function () { location.reload(); });
     setTimeout(function () {
-      throw new Error('nasm-editor: fatal exception in calcCheckEgg (' + msg + ')');
+      throw new Error('nasm-editor: fatal exception in calcCheckEgg (Baka!)');
     }, 0);
   }
 

@@ -31,6 +31,18 @@ One window, three tabs, three tables, written from scratch with no dependencies.
 
 Hex is `0x` + two uppercase digits, separated by `", "`. Binary groups each byte into nibbles with an underscore (`0100_0001`) and separates bytes with a space. Each tab also has a byte-by-byte table and its own **Copy** button.
 
+Both eggs are matched on the **parsed byte sequence**, so they fire from any of the three tabs: `dih` / `0x64, 0x69, 0x68` / `0110_0100 0110_1001 0110_1000`, and `0` / `0x30` / `0011_0000`.
+
+They are announced over the window's own message channel rather than touching the DOM, so anything can listen for them:
+
+```js
+window.addEventListener('message', e => {
+  if (e.data && e.data.source === 'nasm-editor/egg') console.log(e.data.msg, e.data.bytes);
+});
+```
+
+`Noice` just raises a toast and the calculator carries on. `Baka!` saves the workspace, layout, terminal history and calculator state, then calls `window.close()`. Note that `window.close()` is only honoured for windows a script opened itself — every browser refuses to close a tab the user navigated to, so the page falls back to a panic screen with a reboot button that restores everything from the dump.
+
 ## Debugger (Unicorn Engine WASM)
 
 Step 3 assembles the editor's code with real NASM WASM (`-f elf64`), links it with real GNU ld WASM, and runs the resulting ELF on a real x86-64 CPU emulator compiled to WebAssembly:

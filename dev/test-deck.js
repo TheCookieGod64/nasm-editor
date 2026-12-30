@@ -201,55 +201,124 @@ setTimeout(async () => {
     console.log('EXCEPTION', (e && e.stack) || e);
     fail++;
   }
-  // ---- easter eggs, in a fresh document ----
+  // ---- easter eggs: announced over the window's own message channel ----
+  function eggProbe(window) {
+    const msgs = [];
+    window.addEventListener('message', e => {
+      if (e.data && e.data.source === 'nasm-editor/egg') msgs.push(e.data);
+    });
+    return msgs;
+  }
+
   try {
     const { window, document, $, type } = makeDom();
+    const msgs = eggProbe(window);
     type($('calcAsciiIn'), 'dih');
-    await tick(60);
-    check('"dih" in the ASCII tab crashes with Noice',
-      !!document.getElementById('crashScreen') && document.querySelector('.crashmsg').textContent === 'Noice',
-      document.getElementById('crashScreen') && document.querySelector('.crashmsg').textContent);
-    check('crash screen says everything was saved', document.querySelector('.crashsub').textContent.indexOf('saved') >= 0);
-    check('crash log mentions the egg', document.querySelector('.crashlog').textContent.indexOf('egg handler matched') >= 0);
-    check('reboot button offered', !!document.getElementById('crashReboot'));
-    check('body marked crashed', document.body.classList.contains('crashed'));
-    check('crash dump persisted', (() => {
-      try { const d = JSON.parse(window.localStorage.getItem('nasm-editor:crashdump')); return d && d.msg === 'Noice'; } catch (e) { return false; }
-    })());
+    await tick(150);
+    check('"dih" posts exactly one Noice message', msgs.length === 1 && msgs[0].msg === 'Noice', JSON.stringify(msgs));
+    check('the message carries the egg bytes', msgs[0] && msgs[0].bytes.join(',') === '100,105,104', msgs[0] && JSON.stringify(msgs[0].bytes));
+    check('the message is tagged with its source', msgs[0] && msgs[0].source === 'nasm-editor/egg');
+    check('Noice raises a toast', !!document.querySelector('.toast.good') && document.querySelector('.toast').textContent === 'Noice',
+      document.querySelector('.toast') && document.querySelector('.toast').textContent);
+    check('Noice does not halt the app', !document.getElementById('crashScreen'));
+    check('Noice writes no crash dump', window.localStorage.getItem('nasm-editor:crashdump') === null);
+    type($('calcAsciiIn'), 'AB');
+    check('the calculator keeps working after Noice', $('calcHexIn').value === '0x41, 0x42', $('calcHexIn').value);
+    check('the egg fires only once', msgs.length === 1, msgs.length);
   } catch (e) { console.log('EXCEPTION (noice)', (e && e.stack) || e); fail++; }
 
   try {
     const { window, document, $, type } = makeDom();
-    type($('calcHexIn'), '0x30');
-    await tick(60);
-    check('"0x30" in the HEX tab crashes with Baka!',
-      !!document.getElementById('crashScreen') && document.querySelector('.crashmsg').textContent === 'Baka!',
-      document.getElementById('crashScreen') && document.querySelector('.crashmsg').textContent);
-    type($('calcBinIn'), '0011_0000');
-    await tick(60);
-    check('the binary form of 0 hits the same egg', !!document.getElementById('crashScreen'));
+    const msgs = eggProbe(window);
+    let closed = 0;
+    window.close = function () { closed++; };        // jsdom's is a no-op stub
+    $('editor').value = 'global _start\n';
+    $('editor').dispatchEvent(new window.Event('input'));
+    type($('calcAsciiIn'), '0');
+    await tick(150);
+    check('"0" posts exactly one Baka! message', msgs.length === 1 && msgs[0].msg === 'Baka!', JSON.stringify(msgs));
+    check('Baka! raises a toast', !!document.querySelector('.toast.bad') && document.querySelector('.toast').textContent === 'Baka!');
+    check('window.close() is called', closed === 1, closed);
+    const ls = window.localStorage;
+    check('the editor code is saved', ls.getItem('nasm-editor:code') === 'global _start\n', JSON.stringify(ls.getItem('nasm-editor:code')));
+    check('the calculator state is saved', !!ls.getItem('nasm-editor:calc'));
+    check('the layout is saved', !!ls.getItem('nasm-editor:layout'));
+    check('the edit mode is saved', ls.getItem('nasm-editor:editMode') !== null);
+    check('the terminal history is saved', !!ls.getItem('nasm-editor:term-history'));
+    check('a crash dump is written', (() => {
+      try { const d = JSON.parse(ls.getItem('nasm-editor:crashdump')); return d && d.msg === 'Baka!'; } catch (e) { return false; }
+    })());
+    await tick(250);
+    check('the browser refused, so the fallback screen appears', !!document.getElementById('crashScreen'));
+    check('the fallback explains the refusal',
+      document.querySelector('.crashlog').textContent.indexOf('may close only the windows they opened') >= 0);
+    check('the fallback offers a reboot', !!document.getElementById('crashReboot'));
   } catch (e) { console.log('EXCEPTION (baka)', (e && e.stack) || e); fail++; }
 
   try {
     const { window, document, $, type } = makeDom();
+    const msgs = eggProbe(window);
+    type($('calcHexIn'), '0x30');
+    await tick(150);
+    check('"0x30" in the HEX tab posts Baka!', msgs.length === 1 && msgs[0].msg === 'Baka!', JSON.stringify(msgs));
+  } catch (e) { console.log('EXCEPTION (hex 0x30)', (e && e.stack) || e); fail++; }
+
+  try {
+    const { window, document, $, type } = makeDom();
+    const msgs = eggProbe(window);
+    type($('calcBinIn'), '0011_0000');
+    await tick(150);
+    check('the binary form of 0 posts Baka!', msgs.length === 1 && msgs[0].msg === 'Baka!', JSON.stringify(msgs));
+  } catch (e) { console.log('EXCEPTION (bin 0)', (e && e.stack) || e); fail++; }
+
+  try {
+    const { window, document, $, type } = makeDom();
+    const msgs = eggProbe(window);
     type($('calcBinIn'), '0110_0100 0110_1001 0110_1000');
-    await tick(60);
-    check('the binary form of "dih" also triggers Noice',
-      !!document.getElementById('crashScreen') && document.querySelector('.crashmsg').textContent === 'Noice',
-      document.getElementById('crashScreen') && document.querySelector('.crashmsg').textContent);
+    await tick(150);
+    check('the binary form of "dih" posts Noice', msgs.length === 1 && msgs[0].msg === 'Noice', JSON.stringify(msgs));
   } catch (e) { console.log('EXCEPTION (bin dih)', (e && e.stack) || e); fail++; }
 
   try {
     const { window, document, $, type } = makeDom();
+    const msgs = eggProbe(window);
     type($('calcAsciiIn'), 'd');
-    await tick(40);
-    check('"d" alone is not the egg', !document.getElementById('crashScreen'));
-    type($('calcAsciiIn'), '0');
-    await tick(60);
-    check('"0" in the ASCII tab crashes with Baka!',
-      !!document.getElementById('crashScreen') && document.querySelector('.crashmsg').textContent === 'Baka!',
-      document.getElementById('crashScreen') && document.querySelector('.crashmsg').textContent);
-  } catch (e) { console.log('EXCEPTION (0)', (e && e.stack) || e); fail++; }
+    await tick(100);
+    check('"d" alone is not the egg', msgs.length === 0, JSON.stringify(msgs));
+    type($('calcAsciiIn'), 'di');
+    await tick(100);
+    check('"di" is not the egg either', msgs.length === 0, JSON.stringify(msgs));
+    type($('calcAsciiIn'), 'hello');
+    await tick(100);
+    check('ordinary text posts nothing', msgs.length === 0, JSON.stringify(msgs));
+    check('no toast for ordinary text', !document.querySelector('.toast'));
+  } catch (e) { console.log('EXCEPTION (negatives)', (e && e.stack) || e); fail++; }
+
+  try {
+    // the channel is validated: a foreign origin must not be able to trigger it
+    const { window, document, $ } = makeDom();
+    window.dispatchEvent(new window.MessageEvent('message', {
+      data: { source: 'nasm-editor/egg', msg: 'Baka!' },
+      origin: 'https://evil.example', source: null
+    }));
+    await tick(150);
+    check('a message from another origin is ignored', !document.querySelector('.toast'));
+    check('and it does not try to close the tab', !document.getElementById('crashScreen'));
+    window.dispatchEvent(new window.MessageEvent('message', {
+      data: { source: 'something-else', msg: 'Baka!' },
+      origin: window.location.origin, source: null
+    }));
+    await tick(150);
+    check('an untagged payload is ignored', !document.querySelector('.toast'));
+    window.dispatchEvent(new window.MessageEvent('message', {
+      data: { source: 'nasm-editor/egg', msg: 'Noice' },
+      origin: window.location.origin, source: null
+    }));
+    await tick(150);
+    check('a same-origin tagged message is accepted',
+      !!document.querySelector('.toast') && document.querySelector('.toast').textContent === 'Noice',
+      document.querySelector('.toast') && document.querySelector('.toast').textContent);
+  } catch (e) { console.log('EXCEPTION (origin guard)', (e && e.stack) || e); fail++; }
 
   try {
     // The page's init runs while the document is being parsed, so the storage
