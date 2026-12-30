@@ -41,7 +41,9 @@ window.addEventListener('message', e => {
 });
 ```
 
-`Noice` just raises a toast and the calculator carries on. `Baka!` saves the workspace, layout, terminal history and calculator state, then calls `window.close()`. Note that `window.close()` is only honoured for windows a script opened itself — every browser refuses to close a tab the user navigated to, so the page falls back to a panic screen with a reboot button that restores everything from the dump.
+Both eggs raise a real OS notification through the `Notification` API — `Noice` and `Baka!` as the title, the matched bytes as the body. Permission is requested on the first interaction with the calculator window, because browsers only show the prompt from a user gesture. If permission is denied, unsupported, or blocked by the embedding page's permissions policy, the same text falls back to an in-page toast.
+
+`Noice` sends the notification and the calculator carries on. `Baka!` saves the workspace, layout, terminal history and calculator state, sends its notification, and calls `window.close()`. Note that `window.close()` is only honoured for windows a script opened itself — every browser refuses to close a tab the user navigated to, so after 150ms the page checks `window.closed` and, if the tab is still there, raises a kernel-panic screen with a reboot button that restores everything from the dump.
 
 ## Debugger (Unicorn Engine WASM)
 

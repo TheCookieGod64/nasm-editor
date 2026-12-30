@@ -18,11 +18,25 @@ const RECTS = {
   winLink:     { left: 1082, top: 306, width: 280, height: 290 },
   winDebug:    { left: 1082, top: 616, width: 280, height: 280 }
 };
-function makeDom() {
+function makeDom(opts) {
+  opts = opts || {};
   const vc = new VirtualConsole();
   vc.on('jsdomError', () => {});   // the crash easter egg throws on purpose
   vc.on('error', () => {});
-  const dom = new JSDOM(html, { runScripts: 'dangerously', url: 'http://localhost/', pretendToBeVisual: true, virtualConsole: vc });
+  const notifCalls = [];
+  const dom = new JSDOM(html, {
+    runScripts: 'dangerously', url: 'http://localhost/', pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(w) {
+      if (!opts.notification) return;
+      function FakeNotification(title, options) { notifCalls.push({ title: title, options: options }); }
+      FakeNotification.permission = opts.notification.permission || 'default';
+      FakeNotification.requestPermission = function () {
+        FakeNotification.permission = 'granted';
+        return Promise.resolve('granted');
+      };
+      w.Notification = FakeNotification;
+    }
+  });
   const { window } = dom;
   const { document } = window;
   window.Element.prototype.getBoundingClientRect = function () {
@@ -40,7 +54,7 @@ function makeDom() {
     (target || window).dispatchEvent(ev);
     return ev;
   };
-  return { dom, window, document, $, type, ptr };
+  return { dom, window, document, $, type, ptr, notifCalls };
 }
 
 setTimeout(async () => {
@@ -227,8 +241,52 @@ setTimeout(async () => {
     check('the egg fires only once', msgs.length === 1, msgs.length);
   } catch (e) { console.log('EXCEPTION (noice)', (e && e.stack) || e); fail++; }
 
+  // The block above runs without window.Notification (jsdom has none), so it
+  // exercises the in-page fallback. These run with a real one.
   try {
-    const { window, document, $, type } = makeDom();
+    const { window, document, $, type, notifCalls } = makeDom({ notification: { permission: 'granted' } });
+    type($('calcAsciiIn'), 'dih');
+    await tick(150);
+    check('"dih" sends a real Notification titled Noice',
+      notifCalls.length === 1 && notifCalls[0].title === 'Noice', JSON.stringify(notifCalls));
+    check('the notification body carries the egg',
+      notifCalls[0] && notifCalls[0].options.body.indexOf('dih') >= 0 &&
+      notifCalls[0].options.body.indexOf('0x64') >= 0,
+      notifCalls[0] && JSON.stringify(notifCalls[0].options));
+    check('the notification is tagged so a repeat replaces it',
+      notifCalls[0] && notifCalls[0].options.tag === 'nasm-editor-good');
+    check('no in-page toast when a real notification went out', !document.querySelector('.toast'));
+    check('Noice still does not halt the app', !document.getElementById('crashScreen'));
+  } catch (e) { console.log('EXCEPTION (notification noice)', (e && e.stack) || e); fail++; }
+
+  try {
+    const { window, document, $, type, notifCalls } = makeDom({ notification: { permission: 'denied' } });
+    type($('calcAsciiIn'), 'dih');
+    await tick(150);
+    check('denied permission sends no Notification', notifCalls.length === 0, JSON.stringify(notifCalls));
+    check('denied permission falls back to an in-page toast', !!document.querySelector('.toast.good'));
+  } catch (e) { console.log('EXCEPTION (notification denied)', (e && e.stack) || e); fail++; }
+
+  try {
+    const { window, document, $, notifCalls } = makeDom({ notification: { permission: 'default' } });
+    let asked = 0;
+    window.Notification.requestPermission = function () {
+      asked++;
+      window.Notification.permission = 'granted';
+      return Promise.resolve('granted');
+    };
+    $('winCalc').dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true }));
+    await tick(60);
+    check('the permission prompt is asked for on the first interaction', asked === 1, asked);
+    $('winCalc').dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true }));
+    $('winCalc').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    await tick(60);
+    check('and never again', asked === 1, asked);
+    check('asking does not send anything yet', notifCalls.length === 0, JSON.stringify(notifCalls));
+  } catch (e) { console.log('EXCEPTION (permission prompt)', (e && e.stack) || e); fail++; }
+
+  try {
+    const { window, document, $, type, notifCalls } = makeDom({ notification: { permission: 'granted' } });
     const msgs = eggProbe(window);
     let closed = 0;
     window.close = function () { closed++; };        // jsdom's is a no-op stub
@@ -237,7 +295,13 @@ setTimeout(async () => {
     type($('calcAsciiIn'), '0');
     await tick(150);
     check('"0" posts exactly one Baka! message', msgs.length === 1 && msgs[0].msg === 'Baka!', JSON.stringify(msgs));
-    check('Baka! raises a toast', !!document.querySelector('.toast.bad') && document.querySelector('.toast').textContent === 'Baka!');
+    check('"0" sends a real Notification titled Baka!',
+      notifCalls.length === 1 && notifCalls[0].title === 'Baka!', JSON.stringify(notifCalls));
+    check('the notification body reports what was saved',
+      notifCalls[0] && notifCalls[0].options.body.indexOf('Closing this tab') >= 0,
+      notifCalls[0] && JSON.stringify(notifCalls[0].options));
+    check('the notification goes out immediately, before the panic screen', notifCalls.length === 1);
+    check('no duplicate in-page toast', !document.querySelector('.toast'));
     check('window.close() is called', closed === 1, closed);
     const ls = window.localStorage;
     check('the editor code is saved', ls.getItem('nasm-editor:code') === 'global _start\n', JSON.stringify(ls.getItem('nasm-editor:code')));
@@ -250,6 +314,9 @@ setTimeout(async () => {
     })());
     await tick(250);
     check('the browser refused, so the fallback screen appears', !!document.getElementById('crashScreen'));
+    check('the kernel panic and the notification end up on screen together',
+      !!document.getElementById('crashScreen') && notifCalls.length === 1 && notifCalls[0].title === 'Baka!',
+      notifCalls.length + ' notifications');
     check('the fallback explains the refusal',
       document.querySelector('.crashlog').textContent.indexOf('may close only the windows they opened') >= 0);
     check('the fallback offers a reboot', !!document.getElementById('crashReboot'));

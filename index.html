@@ -2018,14 +2018,47 @@ window.NasmDebugger = dbg;
 
   window.addEventListener('message', function (e) {
 	// Only our own channel. The payload is validated below, so a foreign page
-	// posting the same shape can at most raise a toast — it cannot read
+	// posting the same shape can at most raise a notification — it cannot read
 	// anything out of here. (jsdom reports a null-prototype stub rather than
 	// the window object as event.source, hence the origin fallback.)
 	if (e.source !== window && e.origin && e.origin !== location.origin) return;
 	var d = e.data;
 	if (!d || d.source !== 'nasm-editor/egg') return;
-	if (d.msg === 'Noice') { toast('Noice', 'good'); log('Noice'); }
+	if (d.msg === 'Noice') {
+	  notify('Noice', 'Egg matched: ' + fmtAscii(d.bytes || []) + ' \u2014 ' + fmtHex(d.bytes || []), 'good');
+	  log('Noice');
+	}
 	else if (d.msg === 'Baka!') { baka(d); }
+  });
+
+  /* ---------------- real OS notifications, with an in-page fallback ---------------- */
+  function notifySupported() { return typeof Notification !== 'undefined'; }
+  function notify(title, body, kind) {
+	if (notifySupported() && Notification.permission === 'granted') {
+	  try {
+		// eslint-disable-next-line no-new
+		new Notification(title, { body: body, tag: 'nasm-editor-' + kind });
+		return 'notification';
+	  } catch (e) { /* blocked by the embedder's permissions policy — fall through */ }
+	}
+	toast(title, kind);
+	return 'toast';
+  }
+  function askNotify() {
+	if (!notifySupported() || Notification.permission !== 'default') {
+	  return Promise.resolve(notifySupported() ? Notification.permission : 'unsupported');
+	}
+	try {
+	  var p = Notification.requestPermission();
+	  // older Firefox handed the result to a callback instead of a promise
+	  if (p && typeof p.then === 'function') return p.catch(function () { return 'denied'; });
+	  return Promise.resolve('denied');
+	} catch (e) { return Promise.resolve('denied'); }
+  }
+  // Ask on the first real interaction with the calculator: browsers only show
+  // the permission prompt from a user gesture.
+  ['pointerdown', 'keydown'].forEach(function (t) {
+	$('winCalc').addEventListener(t, function () { askNotify(); }, { once: true });
   });
 
   function toast(text, kind) {
@@ -2048,7 +2081,7 @@ window.NasmDebugger = dbg;
   }
   function baka() {
 	saveAll();                                   // everything, first
-	toast('Baka!', 'bad');
+	notify('Baka!', 'Saved ' + files.size + ' files, layout, terminal history and calculator state. Closing this tab.', 'bad');
 	log('Baka! \u2014 saved ' + files.size + ' files, layout, terminal history and calculator state. Closing this tab\u2026', 'err');
 	try { window.close(); } catch (e) { /* some browsers refuse outright */ }
 	// window.close() is only honoured for windows this script opened itself;
