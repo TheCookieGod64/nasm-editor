@@ -325,7 +325,6 @@
 </header>
 
 <div class="toolbar">
-  <span class="tb-hint mono" id="layoutHint">tiling layout — sleep een titelbalk in edit mode om vensters te wisselen</span>
   <span class="tb-spacer"></span>
   <button type="button" id="editBtn" class="secondary tb-btn" title="Toggle edit mode (E)">✥ Edit layout</button>
   <button type="button" id="resetLayoutBtn" class="secondary tb-btn" title="Reset the layout">↺ Reset</button>
@@ -418,7 +417,7 @@
         <button type="button" id="calcClear" class="secondary cbtn" title="Clear">✕</button>
       </div>
       <div class="cpane on" data-cpane="ascii">
-        <label class="clab" for="calcAsciiIn">text — alles hieronder herberekend</label>
+        <label class="clab" for="calcAsciiIn">text</label>
         <textarea id="calcAsciiIn" class="cin mono" rows="2" spellcheck="false" placeholder="Hello, World!"></textarea>
         <div class="crow">
           <span class="cstat mono" id="calcAsciiStat">0 bytes</span>
@@ -427,7 +426,7 @@
         <div class="ctablewrap"><table class="ctable mono" id="calcAsciiTable"></table></div>
       </div>
       <div class="cpane" data-cpane="hex">
-        <label class="clab" for="calcHexIn">hex — 0x41, 0x42 · of 4142 · tolerant</label>
+        <label class="clab" for="calcHexIn">hex</label>
         <textarea id="calcHexIn" class="cin mono" rows="2" spellcheck="false" placeholder="0x48, 0x65, 0x6C, 0x6C, 0x6F"></textarea>
         <div class="crow">
           <span class="cstat mono" id="calcHexStat">0 bytes</span>
@@ -436,7 +435,7 @@
         <div class="ctablewrap"><table class="ctable mono" id="calcHexTable"></table></div>
       </div>
       <div class="cpane" data-cpane="bin">
-        <label class="clab" for="calcBinIn">binary — 0100_0001 0100_0010</label>
+        <label class="clab" for="calcBinIn">binary</label>
         <textarea id="calcBinIn" class="cin mono" rows="2" spellcheck="false" placeholder="0100_1000 0110_0101"></textarea>
         <div class="crow">
           <span class="cstat mono" id="calcBinStat">0 bytes</span>
@@ -1237,9 +1236,6 @@
     deck.classList.toggle('editing', editMode);
     $('editBtn').classList.toggle('on', editMode);
     $('editBtn').textContent = editMode ? '\u2713 Done' : '\u2725 Edit layout';
-    $('layoutHint').textContent = editMode
-      ? 'sleep een titelbalk en laat los over een ander venster — ze wisselen van plek'
-      : 'tiling layout — sleep een titelbalk in edit mode om vensters te wisselen';
     store('editMode', editMode ? '1' : '0');
   }
   $('editBtn').addEventListener('click', function () { setEditMode(!editMode); });

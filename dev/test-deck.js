@@ -72,7 +72,7 @@ setTimeout(async () => {
     await tick();
     check('Edit layout button turns edit mode on', deck.classList.contains('editing'));
     check('button shows Done', $('editBtn').textContent.indexOf('Done') >= 0, $('editBtn').textContent);
-    check('hint changes', $('layoutHint').textContent.indexOf('wisselen') >= 0, $('layoutHint').textContent);
+    check('button title explains the shortcut', $('editBtn').title.indexOf('E') >= 0, $('editBtn').title);
     document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'e', bubbles: true }));
     await tick();
     check('E key toggles edit mode off', !deck.classList.contains('editing'));
