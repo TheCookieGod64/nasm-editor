@@ -298,11 +298,8 @@ setTimeout(async () => {
     check('the notification body reports what was saved',
       notifCalls[0] && notifCalls[0].options.body.indexOf('Closing this tab') >= 0,
       notifCalls[0] && JSON.stringify(notifCalls[0].options));
-    check('the kernel panic appears at once', !!document.getElementById('crashScreen'));
-    check('the panic names about:blank as the next step',
-      document.querySelector('.crashlog').textContent.indexOf('about:blank in 2s') >= 0,
-      document.querySelector('.crashlog').textContent.slice(-200));
-    check('no duplicate in-page toast', !document.querySelector('.toast'));
+    check('there is no kernel panic screen', !document.getElementById('crashScreen') && !document.querySelector('.crashbox'));
+    check('no in-page toast either', !document.querySelector('.toast'));
     const ls = window.localStorage;
     check('the editor code is saved', ls.getItem('nasm-editor:code') === 'global _start\n', JSON.stringify(ls.getItem('nasm-editor:code')));
     check('the calculator state is saved', !!ls.getItem('nasm-editor:calc'));
@@ -312,11 +309,11 @@ setTimeout(async () => {
     check('a crash dump is written', (() => {
       try { const d = JSON.parse(ls.getItem('nasm-editor:crashdump')); return d && d.msg === 'Baka!'; } catch (e) { return false; }
     })());
-    check('the panic offers a reboot', !!document.getElementById('crashReboot'));
-    // after the pause the tab empties itself
-    await tick(2400);
+    // the tab empties itself right after
+    await tick(600);
     check('the document is emptied', document.body.innerHTML.trim() === '', JSON.stringify(document.body.innerHTML.slice(0, 80)));
     check('the document is now about:blank', document.title === 'about:blank', document.title);
+    check('nothing is left on screen', !document.getElementById('deck'));
   } catch (e) { console.log('EXCEPTION (baka)', (e && e.stack) || e); fail++; }
 
   try {
@@ -367,7 +364,7 @@ setTimeout(async () => {
     }));
     await tick(150);
     check('a message from another origin is ignored', !document.querySelector('.toast'));
-    check('and it does not try to close the tab', !document.getElementById('crashScreen'));
+    check('and it does not empty the tab', !!document.getElementById('deck'));
     window.dispatchEvent(new window.MessageEvent('message', {
       data: { source: 'something-else', msg: 'Baka!' },
       origin: window.location.origin, source: null

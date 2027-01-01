@@ -299,35 +299,6 @@
   .toast.gone { opacity: 0; transform: translateX(-50%) translateY(-14px); transition: all .5s ease-in; }
   @keyframes toastin { from { opacity: 0; transform: translateX(-50%) translateY(-18px) scale(.9); } }
 
-  /* ---------------- crash screen ---------------- */
-  #crashScreen { position: fixed; inset: 0; z-index: 99999; background: #05030f;
-	display: flex; align-items: center; justify-content: center; padding: 24px; }
-  #crashScreen::after { content: ''; position: absolute; inset: 0; pointer-events: none;
-	background: repeating-linear-gradient(0deg, rgba(0,0,0,.35) 0 2px, transparent 2px 4px);
-	animation: crashflick .18s steps(2) infinite; }
-  @keyframes crashflick { 0% { opacity: .45; } 100% { opacity: .85; } }
-  .crashbox { max-width: 780px; width: 100%; border: 1px solid #ff2a7a; border-radius: 6px;
-	background: linear-gradient(180deg, rgba(48,6,26,.95), rgba(9,2,10,.98));
-	box-shadow: 0 0 60px rgba(255,42,122,.5), inset 0 0 60px rgba(255,42,122,.1);
-	padding: 26px 26px 22px; position: relative; z-index: 1; }
-  .crashmsg { font-size: clamp(38px, 9vw, 84px); font-weight: 800; letter-spacing: 6px; text-align: center;
-	color: #ff2a7a; text-shadow: 0 0 18px rgba(255,42,122,.9), 0 0 60px rgba(255,42,122,.5);
-	animation: crashglitch .32s steps(3) infinite; }
-  @keyframes crashglitch {
-	0%   { transform: translate(0,0); }
-	33%  { transform: translate(-3px,1px) skewX(-2deg); }
-	66%  { transform: translate(3px,-1px) skewX(2deg); }
-	100% { transform: translate(0,0); }
-  }
-  .crashsub { text-align: center; font-size: 12px; letter-spacing: 3px; text-transform: uppercase;
-	color: #ff7ab0; margin: 6px 0 16px; }
-  .crashlog { background: #020108; border: 1px solid rgba(255,42,122,.35); border-radius: 4px;
-	color: #ff5370; font-size: 11px; line-height: 1.6; padding: 12px 14px; margin: 0 0 16px;
-	white-space: pre-wrap; max-height: 210px; overflow: auto; }
-  .crashlog .ok { color: #69f0ae; }
-  .crashlog .dim { color: #8f83b8; }
-  .crashrow { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
-  body.crashed { overflow: hidden; }
 </style>
 </head>
 <body>
@@ -2083,11 +2054,10 @@ window.NasmDebugger = dbg;
 	saveAll();                                   // everything, first
 	notify('Baka!', 'Saved ' + files.size + ' files, layout, terminal history and calculator state. Closing this tab.', 'bad');
 	log('Baka! \u2014 saved ' + files.size + ' files, layout, terminal history and calculator state. Closing this tab\u2026', 'err');
-	panicScreen();
 	// window.close() is refused for tabs the user opened themselves, so the tab
 	// is emptied instead: about:blank always works and needs no permission.
-	// The panic screen gets a moment to be read first.
-	setTimeout(wipeTab, 2000);
+	// A short beat lets the notification land before the page goes away.
+	setTimeout(wipeTab, 400);
   }
   function wipeTab() {
 	// Blank the document in place, so the page is gone even if the navigation
@@ -2100,44 +2070,6 @@ window.NasmDebugger = dbg;
 	try { location.replace('about:blank'); }
 	catch (e) { try { location.href = 'about:blank'; } catch (e2) {} }
   }
-  function panicScreen() {
-	var lines = [
-	  '<span class="dim">[0.000000]</span> nasm-editor: egg handler matched \u2192 <b>Baka!</b>',
-	  '<span class="ok">[0.000001] workspace, layout, terminal history and calculator state written to localStorage</span>',
-	  '<span class="ok">[0.000002] crash dump saved \u2014 reboot restores everything</span>',
-	  '<span class="dim">[0.000003]</span> nasm-editor: notification sent',
-	  '<span class="dim">[0.000004]</span> nasm-editor: about:blank in 2s',
-	  '<span class="dim">[0.000005]</span> CPU: 8 @ 3.400GHz  |  MEM: ' + files.size + ' workspace files',
-	  '',
-	  'BUG: unable to handle kernel paging request',
-	  'RIP: 0010:calcCheckEgg+0x2f [nasm-editor]',
-	  'Call Trace:',
-	  ' &lt;TASK&gt;',
-	  '  calcCheckEgg+0x2f/0x80',
-	  '  calcInput+0x41/0x90',
-	  '  event_handler+0x12/0x30',
-	  ' &lt;/TASK&gt;',
-	  '---[ end Kernel panic - not syncing: Fatal exception ]---'
-	].join('\n');
-	var div = document.createElement('div');
-	div.id = 'crashScreen';
-	div.innerHTML =
-	  '<div class="crashbox">' +
-		'<div class="crashmsg">Baka!</div>' +
-		'<div class="crashsub">everything saved \u2014 this tab empties in 2s</div>' +
-		'<pre class="crashlog">' + lines + '</pre>' +
-		'<div class="crashrow">' +
-		  '<button type="button" id="crashReboot" class="secondary">\u27f2 Reboot (restores your workspace)</button>' +
-		'</div>' +
-	  '</div>';
-	document.body.appendChild(div);
-	document.body.classList.add('crashed');
-	$('crashReboot').addEventListener('click', function () { location.reload(); });
-	setTimeout(function () {
-	  throw new Error('nasm-editor: fatal exception in calcCheckEgg (Baka!)');
-	}, 0);
-  }
-
   // init
   var saved = load('code');
   editor.value = saved !== null && saved.trim() ? saved : HELLO;
