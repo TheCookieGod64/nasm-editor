@@ -160,9 +160,12 @@ setTimeout(async () => {
     type($('calcAsciiIn'), 'Hello');
     await tick(20);
     check('ASCII -> HEX formatting', $('calcHexIn').value === '0x48, 0x65, 0x6C, 0x6C, 0x6F', $('calcHexIn').value);
-    check('ASCII -> BINARY formatting', $('calcBinIn').value === '0100_1000 0110_0101 0110_1100 0110_1100 0110_1111', $('calcBinIn').value);
+    check('ASCII -> BINARY formatting', $('calcBinIn').value === '0100_1000b, 0110_0101b, 0110_1100b, 0110_1100b, 0110_1111b', $('calcBinIn').value);
     check('hex is comma-space separated', $('calcHexIn').value.indexOf(', ') > 0);
-    check('binary has an underscore per nibble', $('calcBinIn').value.indexOf('_') > 0 && $('calcBinIn').value.indexOf('0100_1000') === 0);
+    check('binary has an underscore per nibble', $('calcBinIn').value.indexOf('_') > 0 && $('calcBinIn').value.indexOf('0100_1000b') === 0);
+    check('every binary byte is nibble_nibble b and bytes join with ", "',
+      $('calcBinIn').value.split(', ').every(function (t) { return /^[01]{4}_[01]{4}b$/.test(t); }),
+      $('calcBinIn').value);
     check('byte count shown', $('calcAsciiStat').textContent === '5 bytes', $('calcAsciiStat').textContent);
     check('ascii table has 5 rows', $('calcAsciiTable').querySelectorAll('tbody tr').length === 5, $('calcAsciiTable').querySelectorAll('tbody tr').length);
     check('hex table has 5 rows', $('calcHexTable').querySelectorAll('tbody tr').length === 5);
@@ -174,7 +177,7 @@ setTimeout(async () => {
     type($('calcHexIn'), '0x41, 0x42');
     await tick(20);
     check('HEX -> ASCII', $('calcAsciiIn').value === 'AB', $('calcAsciiIn').value);
-    check('HEX -> BINARY', $('calcBinIn').value === '0100_0001 0100_0010', $('calcBinIn').value);
+    check('HEX -> BINARY', $('calcBinIn').value === '0100_0001b, 0100_0010b', $('calcBinIn').value);
     check('HEX tab keeps its own text', $('calcHexIn').value === '0x41, 0x42', $('calcHexIn').value);
     type($('calcHexIn'), '4142');
     await tick(20);
@@ -192,6 +195,19 @@ setTimeout(async () => {
     type($('calcBinIn'), '0100000101000010');
     await tick(20);
     check('BINARY accepts unseparated bytes', $('calcAsciiIn').value === 'AB', $('calcAsciiIn').value);
+    // the canonical form, and the case that a global /0b/ replace would break
+    type($('calcBinIn'), '0000_0000b, 0000_0001b');
+    await tick(20);
+    check('0000_0000b, 0000_0001b round-trips', $('calcHexIn').value === '0x00, 0x01', $('calcHexIn').value);
+    type($('calcBinIn'), '0100_0010b');
+    await tick(20);
+    check('a byte ending in 0 keeps its last bit', $('calcHexIn').value === '0x42', $('calcHexIn').value);
+    type($('calcBinIn'), '0b01000001');
+    await tick(20);
+    check('a 0b prefix is still accepted', $('calcHexIn').value === '0x41', $('calcHexIn').value);
+    type($('calcBinIn'), '0100_0001B, 0100_0010B');
+    await tick(20);
+    check('an uppercase B works too', $('calcAsciiIn').value === 'AB', $('calcAsciiIn').value);
 
     // ---- tab switching + copy ----
     document.querySelector('.ctab[data-ctab="hex"]').click();
@@ -327,7 +343,7 @@ setTimeout(async () => {
   try {
     const { window, document, $, type } = makeDom();
     const msgs = eggProbe(window);
-    type($('calcBinIn'), '0011_0000');
+    type($('calcBinIn'), '0011_0000b');
     await tick(150);
     check('the binary form of 0 posts Baka!', msgs.length === 1 && msgs[0].msg === 'Baka!', JSON.stringify(msgs));
   } catch (e) { console.log('EXCEPTION (bin 0)', (e && e.stack) || e); fail++; }
@@ -335,7 +351,7 @@ setTimeout(async () => {
   try {
     const { window, document, $, type } = makeDom();
     const msgs = eggProbe(window);
-    type($('calcBinIn'), '0110_0100 0110_1001 0110_1000');
+    type($('calcBinIn'), '0110_0100b, 0110_1001b, 0110_1000b');
     await tick(150);
     check('the binary form of "dih" posts Noice', msgs.length === 1 && msgs[0].msg === 'Noice', JSON.stringify(msgs));
   } catch (e) { console.log('EXCEPTION (bin dih)', (e && e.stack) || e); fail++; }
@@ -398,7 +414,7 @@ setTimeout(async () => {
     const d2 = dom2.window.document;
     check('saved layout is restored on load', d2.getElementById('winCalc').style.gridArea === 'explorer', d2.getElementById('winCalc').style.gridArea);
     check('saved edit mode is restored on load', d2.getElementById('deck').classList.contains('editing'));
-    check('saved calculator input is restored on load', d2.getElementById('calcBinIn').value === '0100_0001 0100_0010', d2.getElementById('calcBinIn').value);
+    check('saved calculator input is restored on load', d2.getElementById('calcBinIn').value === '0100_0001b, 0100_0010b', d2.getElementById('calcBinIn').value);
     check('saved calculator tab is restored on load', d2.querySelector('.cpane[data-cpane="bin"]').classList.contains('on'));
     check('the edit button shows the restored state', d2.getElementById('editBtn').textContent.indexOf('Done') >= 0, d2.getElementById('editBtn').textContent);
   } catch (e) { console.log('EXCEPTION (restore)', (e && e.stack) || e); fail++; }

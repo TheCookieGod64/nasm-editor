@@ -419,7 +419,7 @@
 	  </div>
 	  <div class="cpane" data-cpane="bin">
 		<label class="clab" for="calcBinIn">binary</label>
-		<textarea id="calcBinIn" class="cin mono" rows="2" spellcheck="false" placeholder="0100_1000 0110_0101"></textarea>
+		<textarea id="calcBinIn" class="cin mono" rows="2" spellcheck="false" placeholder="0100_1000b, 0110_0101b"></textarea>
 		<div class="crow">
 		  <span class="cstat mono" id="calcBinStat">0 bytes</span>
 		  <button type="button" class="secondary cbtn" id="calcBinCopy">Copy</button>
@@ -1825,9 +1825,11 @@ window.NasmDebugger = dbg;
   var calcStats = { ascii: $('calcAsciiStat'), hex: $('calcHexStat'), bin: $('calcBinStat') };
 
   function hex2(b) { return '0x' + b.toString(16).padStart(2, '0').toUpperCase(); }
+  // one byte is "0100_0001b": an underscore between the nibbles and a trailing
+  // b that belongs to the byte, not to the separator. Bytes join with ", ".
   function nib(b) { var s = b.toString(2).padStart(8, '0'); return s.slice(0, 4) + '_' + s.slice(4); }
   function fmtHex(bytes) { return bytes.map(hex2).join(', '); }
-  function fmtBin(bytes) { return bytes.map(nib).join(' '); }
+  function fmtBin(bytes) { return bytes.map(function (b) { return nib(b) + 'b'; }).join(', '); }
   function fmtAscii(bytes) {
 	try { return new TextDecoder('utf-8').decode(new Uint8Array(bytes)); }
 	catch (e) { return bytes.map(function (b) { return String.fromCharCode(b); }).join(''); }
@@ -1852,12 +1854,16 @@ window.NasmDebugger = dbg;
 	return out;
   }
   function parseBin(s) {
-	// 0b-prefixed first, then drop the nibble underscores *before* splitting,
-	// otherwise "0100_0001" would break into two 4-bit tokens.
-	var clean = String(s || '').replace(/0b/gi, ' ').replace(/_/g, '').replace(/[^01]+/g, ' ');
+	// Drop the nibble underscores before splitting, otherwise "0100_0001"
+	// breaks into two 4-bit tokens. The trailing b is part of the byte, so it
+	// is only stripped at the end of a token — a global /0b/ replace would eat
+	// the last bit of any byte ending in 0, e.g. "0100_0010b".
+	var clean = String(s || '').replace(/_/g, '').replace(/[^01bB]+/g, ' ');
 	var out = [];
 	clean.split(/\s+/).forEach(function (t) {
 	  if (!t) return;
+	  t = t.replace(/^0[bB]/, '').replace(/[bB]$/, '');
+	  if (!/^[01]+$/.test(t)) return;
 	  var full = t.length - (t.length % 8);
 	  for (var i = 0; i < full; i += 8) out.push(parseInt(t.substr(i, 8), 2));
 	  if (full < t.length) out.push(parseInt(t.slice(full), 2));

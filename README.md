@@ -27,11 +27,11 @@ One window, three tabs, three tables, written from scratch with no dependencies.
 | --- | --- | --- |
 | ASCII | any text (UTF-8 encoded) | the text |
 | HEX | `0x41, 0x42` · `4142` · `41 42` | `0x41, 0x42` |
-| BINARY | `0100_0001 0100_0010` · `0100000101000010` | `0100_0001 0100_0010` |
+| BINARY | `0100_0001b, 0100_0010b` · `0100000101000010` · `0b01000001` | `0100_0001b, 0100_0010b` |
 
-Hex is `0x` + two uppercase digits, separated by `", "`. Binary groups each byte into nibbles with an underscore (`0100_0001`) and separates bytes with a space. Each tab also has a byte-by-byte table and its own **Copy** button.
+Hex is `0x` + two uppercase digits, separated by `", "`. One binary byte is `0100_0001b` — an underscore between the nibbles and a trailing `b` that belongs to the byte, not to the separator — and bytes join with `", "`. Each tab also has a byte-by-byte table and its own **Copy** button.
 
-Both eggs are matched on the **parsed byte sequence**, so they fire from any of the three tabs: `dih` / `0x64, 0x69, 0x68` / `0110_0100 0110_1001 0110_1000`, and `0` / `0x30` / `0011_0000`.
+Both eggs are matched on the **parsed byte sequence**, so they fire from any of the three tabs: `dih` / `0x64, 0x69, 0x68` / `0110_0100b, 0110_1001b, 0110_1000b`, and `0` / `0x30` / `0011_0000b`.
 
 They are announced over the window's own message channel rather than touching the DOM, so anything can listen for them:
 
