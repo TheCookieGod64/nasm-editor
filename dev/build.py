@@ -6,7 +6,7 @@ tpl = (root / 'dev' / 'template.html').read_text(encoding='utf-8')
 tc = root / 'dev' / 'toolchain'
 wasm_b64 = {
     name: base64.b64encode((tc / name).read_bytes()).decode('ascii')
-    for name in ('nasm.wasm', 'ld.wasm', 'zstd.wasm', 'lzma2.wasm')
+    for name in ('nasm.wasm', 'ld.wasm', 'zstd.wasm', 'lzma2.wasm', 'as.wasm', 'uasm.wasm', 'musl-libc.a.zst')
 }
 def glue(name, wasm_name):
   text = (tc / name).read_text(encoding='utf-8')
@@ -39,6 +39,8 @@ parts = {
     '/*__DEBUGGER__*/': (root / 'dev' / 'debugger.js').read_text(encoding='utf-8'),
     '/*__ZSTD_EM__*/': (root / 'dev' / 'zstd-em.js').read_text(encoding='utf-8'),
     '/*__LZMA2_EM__*/': (root / 'dev' / 'lzma2-em.js').read_text(encoding='utf-8'),
+    '/*__AS_EM__*/': (root / 'dev' / 'toolchain' / 'as-em.js').read_text(encoding='utf-8'),
+    '/*__UASM_EM__*/': (root / 'dev' / 'toolchain' / 'uasm-em.js').read_text(encoding='utf-8'),
 }
 raw = tpl
 for marker, content in parts.items():

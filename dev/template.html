@@ -464,11 +464,17 @@
 
   <div class="win" id="winCompile" style="grid-area: compile">
     <div class="winbar">
-      <span class="wintitle"><span class="step">1</span>Compile with NASM</span>
+      <span class="wintitle"><span class="step">1</span><span id="compileTitle">Compile with NASM</span></span>
     </div>
     <div class="winbody">
       <label for="infile">Input file</label>
       <input type="text" id="infile" value="main.asm" class="mono">
+      <label for="assembler">Assembler</label>
+      <select id="assembler">
+        <option value="nasm" selected>NASM</option>
+        <option value="as">GNU AS (gas)</option>
+        <option value="uasm">UASM (MASM-compatible)</option>
+      </select>
       <label for="format">Format</label>
       <select id="format">
         <option value="elf64" selected>elf64 — Linux x86-64 object (.o)</option>
@@ -493,8 +499,7 @@
     <div class="winbody">
       <label for="linkdriver">Linker</label>
       <select id="linkdriver">
-        <option value="ld" selected>ld</option>
-        <option value="gcc">gcc</option>
+        <option value="ld" selected>ld (static)</option>
       </select>
       <label for="linkoutput">Output file</label>
       <input type="text" id="linkoutput" value="program" class="mono">
@@ -1210,11 +1215,24 @@
     }
   }
   function buildNasmCmd() {
+    var asm = $('assembler').value;
     var fmt = $('format').value, inp = $('infile').value.trim() || 'main.asm',
         out = $('outfile').value.trim() || 'main.o', extra = $('extra').value.trim();
+    if (asm === 'as') {
+      return 'as ' + inp + ' -o ' + out + (extra ? ' ' + extra : '');
+    } else if (asm === 'uasm') {
+      return 'uasm ' + inp + ' /Fo' + out + (extra ? ' ' + extra : '');
+    }
     return 'nasm -f ' + fmt + ' ' + inp + ' -o ' + out + (extra ? ' ' + extra : '');
   }
-  function refreshPreview() { $('cmdpreview').textContent = '$ ' + buildNasmCmd(); }
+  function refreshPreview() {
+    $('cmdpreview').textContent = '$ ' + buildNasmCmd();
+    var asm = $('assembler').value;
+    var names = { nasm: 'NASM', as: 'GNU AS', uasm: 'UASM' };
+    var name = names[asm] || asm;
+    $('compileBtn').textContent = 'Compile with ' + name;
+    $('compileTitle').textContent = 'Compile with ' + name;
+  }
   function replaceExt(name, ext) { var i = name.lastIndexOf('.'); return (i > 0 ? name.slice(0, i) : name) + ext; }
 
   $('format').addEventListener('change', function () {
@@ -1234,6 +1252,7 @@
     else refreshPreview();
   });
   $('extra').addEventListener('input', refreshPreview);
+  $('assembler').addEventListener('change', refreshPreview);
 
   $('compileBtn').addEventListener('click', async function () {
     var fmt = $('format').value, out = $('outfile').value.trim() || 'main.o';
@@ -1253,11 +1272,10 @@
   });
 
   function buildLinkCmd() {
-    var drv = $('linkdriver').value;
     var inputs = $('linkinputs').value.trim() || 'main.o';
     var out = $('linkoutput').value.trim() || 'program';
     var flags = $('linkflags').value.trim();
-    return drv + (flags ? ' ' + flags : '') + ' ' + inputs + ' -o ' + out;
+    return 'ld -static ' + inputs + ' -o ' + out + (flags ? ' ' + flags : '');
   }
   function refreshLinkPreview() { $('linkpreview').textContent = '$ ' + buildLinkCmd(); }
   ['linkdriver', 'linkoutput', 'linkinputs', 'linkflags'].forEach(function (id) {
@@ -1398,6 +1416,12 @@
 
 /*__LZMA2_EM__*/
 
+/*__AS_EM__*/
+
+/*__UASM_EM__*/
+
+/*__MUSL_EM__*/
+
 /* zstd via WebAssembly: real FSE/Huffman decompression, base64-inlined next to
    nasm/ld/unicorn. Initialised once, lazily, on first use. */
 var zstdReady = null;
@@ -1424,6 +1448,62 @@ function ensureLzma2() {
   var bin = Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); });
   lzma2Ready = createLzma2Module({ wasmBinary: bin });
   return lzma2Ready;
+}
+
+/* ---------------- extra assemblers: GNU AS + UASM ---------------- */
+/* Both compiled by us from source (binutils gas, Terraspace UASM) and
+   base64-inlined next to nasm/ld/zstd. Each one runs once, lazily, and
+   writes its ELF object into its own in-browser filesystem. */
+var asReady = null;
+function ensureAs() {
+  if (asReady) return asReady;
+  if (typeof AsModule !== 'function') {
+    return Promise.reject(new Error('gnu as wasm glue not loaded'));
+  }
+  var b64 = (typeof WASM_B64 !== 'undefined' && WASM_B64['as.wasm']) || '';
+  var bin = Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); });
+  asReady = AsModule({ wasmBinary: bin });
+  return asReady;
+}
+
+var uasmReady = null;
+function ensureUasm() {
+  if (uasmReady) return uasmReady;
+  if (typeof UasmModule !== 'function') {
+    return Promise.reject(new Error('uasm wasm glue not loaded'));
+  }
+  var b64 = (typeof WASM_B64 !== 'undefined' && WASM_B64['uasm.wasm']) || '';
+  var bin = Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); });
+  uasmReady = UasmModule({ wasmBinary: bin });
+  return uasmReady;
+}
+
+/* ---------------- musl: the whole libc, embedded ---------------- */
+/* The complete musl 1.2.5 archive (libc.a, 2.5 MB) is compressed with
+   zstd and base64-inlined here, so `ld -static` can link against a real
+   C library with nothing fetched at runtime. */
+var muslReady = null;
+function ensureMusl() {
+  if (muslReady) return muslReady;
+  var b64 = (typeof WASM_B64 !== 'undefined' && WASM_B64['musl-libc.a.zst']) || '';
+  if (!b64) return Promise.reject(new Error('musl libc not embedded'));
+  var comp = Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); });
+  muslReady = ensureZstd().then(function (Z) {
+    var malloc = Z._malloc, free = Z._free;
+    var src = malloc(comp.length);
+    Z.HEAPU8.set(comp, src);
+    var contentSize = Number(Z._zstd_frame_content_size(src, comp.length));
+    var size = contentSize === -1 ? (comp.length * 12) : contentSize;
+    var heap = malloc(size);
+    try {
+      var out = Z._zstd_decompress_buf(src, comp.length, heap, size);
+      if (Z._zstd_is_error(out)) throw new Error('musl: decompress failed (code ' + out + ')');
+      return new Uint8Array(Z.HEAPU8.subarray(heap, heap + out)).slice();
+    } finally {
+      free(src); free(heap);
+    }
+  });
+  return muslReady;
 }
 
 /* ---------------- workspace archive: zip / tar / gzip / zstd, no dependencies ---------------- */

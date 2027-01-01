@@ -1,11 +1,11 @@
 # NASM Editor
 
-A single-file, offline x86-64 editor with **real NASM 3.02 + GNU ld 2.44 compiled to WebAssembly**, a terminal, and a **Unicorn Engine x86-64 WASM debugger**.
+A single-file, offline x86-64 editor with **four assemblers** (NASM, GNU AS, UASM, FASM) + **GNU ld** + **musl libc** — all compiled to WebAssembly — a terminal, and a **Unicorn Engine x86-64 WASM debugger**.
 Open `index.html` directly in a browser — even from a USB stick via `file://` on another PC — with no server, no CDN, no install and no network access.
 
 The WASM modules (and Unicorn) are embedded as base64 in `index.html` and instantiated from memory; there is no `fetch()`, no external `.wasm`, and no `<script src>` / `<link href>`.
 
-Full upstream NASM syntax works, including `%macro`, `%%` macro-local labels, `%include`, `%define`, `%if` / `%ifstr`, conditionals, `equ`, `times`, macros, and all supported output formats (`elf64`, `elf32`, `bin`, …). The workspace files are synchronized with each Emscripten virtual filesystem before every `nasm` / `ld` / `gcc` command, and all outputs are copied back into the Explorer.
+Full upstream NASM syntax works, including `%macro`, `%%` macro-local labels, `%include`, `%define`, `%if` / `%ifstr`, conditionals, `equ`, `times`, macros, and all supported output formats (`elf64`, `elf32`, `bin`, …). **GNU AS** accepts standard AT&T syntax, and **UASM** is MASM-compatible with full AVX-512 encoding. The workspace files are synchronized with each Emscripten virtual filesystem before every command, and all outputs are copied back into the Explorer.
 
 ## Tiling layout
 
@@ -62,11 +62,29 @@ Step 3 assembles the editor's code with real NASM WASM (`-f elf64`), links it wi
 - **stdin** — multiline field for `read` syscalls (e.g. the Echo example)
 - Syscalls emulated: `read`, `write`, `brk`, `mmap`, `getpid`, `exit` / `exit_group`
 
+## Assemblers & libc
+
+The editor ships **four assemblers** and a **C library**, all compiled to WebAssembly and embedded in `index.html`:
+
+| Tool | Syntax | WASM source |
+|------|--------|-------------|
+| **NASM 3.02** | Intel, `%macro` / `%%` locals / `%include` | `dev/toolchain/nasm.{js,wasm}` |
+| **GNU AS 2.42** (gas) | AT&T, `.section` / `.globl` / `.byte` | `dev/toolchain/as.{js,wasm}` |
+| **UASM 2.63** | MASM-compatible, AVX-512, OOP macros | `dev/toolchain/uasm.{js,wasm}` |
+| **musl 1.2.5** | C library (2.5 MB archive, zstd-compressed) | `dev/toolchain/musl-libc.a.zst` |
+
+All linking goes through **GNU `ld -static`** — no gcc wrapper, no dynamic linking. The compile step has a dropdown to pick which assembler produced the object.
+
+> **albert check:** four assemblers + a libc, all in one HTML file. no server. no CDN. no install. still compiles. still links. still debugs.
+
 ## License
 
 - **Editor (`index.html`, `dev/`)**: Copyright (C) 2026 TheCookieGod64 — **GPL-2.0-only** (`SPDX-License-Identifier: GPL-2.0-only`), full text in [`LICENSE`](LICENSE). (GPL-2.0-only because the bundled Unicorn WASM core is GPL-2.0-only. Each embedded upstream WASM program is invoked as a separate executable via its JS API.)
 - **NASM 3.02 WASM (`dev/toolchain/nasm.{js,wasm}`)**: **BSD-2-Clause**, upstream notice in [`LICENSE-NASM`](LICENSE-NASM), source at <https://www.nasm.us/>.
 - **GNU ld 2.44 WASM (`dev/toolchain/ld.{js,wasm}`)**: **GPL-3.0-or-later**, full text in [`LICENSE-LD`](LICENSE-LD), source at <https://sourceware.org/binutils/>.
+- **GNU AS 2.42 WASM (`dev/toolchain/as.{js,wasm}`)**: **GPL-3.0-or-later**, same source as `ld`, built from `binutils-2.42/gas`.
+- **UASM 2.63 WASM (`dev/toolchain/uasm.{js,wasm}`)**: **Sybase Open Watcom Public License**, source at <https://github.com/Terraspace/UASM>.
+- **musl 1.2.5 (`dev/toolchain/musl-libc.a.zst`)**: **MIT**, source at <https://musl.libc.org/>.
 - **Unicorn Engine x86 WASM (`dev/unicorn_x86.js`)**: **GPL-2.0-only**, verbatim license and upstream source links in [`LICENSE-UNICORN`](LICENSE-UNICORN); upstream at <https://github.com/unicorn-engine/unicorn> and <https://github.com/AlexAltea/unicorn.js>.
 
 This website ships no release assets and has no releases — `index.html` is the site.

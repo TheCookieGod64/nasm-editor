@@ -40,7 +40,7 @@ setTimeout(async () => {
     check('highlight updates on type', $('highlightCode').querySelector('.tok-com').textContent.indexOf('hi there') >= 0 && $('gutter').children.length === 2, $('gutter').children.length);
     $('editor').value = 'global _start\n'; $('editor').dispatchEvent(new window.Event('input'));
     check('cmd preview default', $('cmdpreview').textContent === '$ nasm -f elf64 main.asm -o main.o', $('cmdpreview').textContent);
-    check('link preview pretyped', $('linkpreview').textContent === '$ ld main.o -o program', $('linkpreview').textContent);
+    check('link preview pretyped', $('linkpreview').textContent === '$ ld -static main.o -o program', $('linkpreview').textContent);
     check('flags label is FLAGS', document.querySelector('label[for="extra"]').textContent === 'FLAGS');
     check('linker select default ld', $('linkdriver').value === 'ld');
 
@@ -62,18 +62,17 @@ setTimeout(async () => {
     check('run note visible', $('runNote').style.display === 'block' && $('runNote').textContent.indexOf('chmod +x program') >= 0, $('runNote').textContent);
     check('file list has program', $('filelist').textContent.indexOf('program') >= 0);
 
-    $('linkdriver').value = 'gcc';
+    // gcc wrapper removed — linker is always ld -static
     $('linkflags').value = '-nostdlib -static';
     $('linkflags').dispatchEvent(new window.Event('input'));
-    check('link preview gcc', $('linkpreview').textContent === '$ gcc -nostdlib -static main.o -o program', $('linkpreview').textContent);
+    check('link preview with flags', $('linkpreview').textContent === '$ ld -static main.o -o program -nostdlib -static', $('linkpreview').textContent);
     await click($('linkBtn'));
-    check('gcc wrapped link ok', /OK: program/.test($('term').textContent.slice(-600)), $('term').textContent.slice(-300));
-    $('linkdriver').value = 'ld';
+    check('ld static link ok', /OK: program/.test($('term').textContent.slice(-600)), $('term').textContent.slice(-300));
     $('linkflags').value = '';
     $('linkflags').dispatchEvent(new window.Event('input'));
 
-    await termCmd('gcc -nostdlib -static -o program2 main.o');
-    check('terminal gcc worked', $('filelist').textContent.indexOf('program2') >= 0, $('term').textContent.slice(-300));
+    await termCmd('ld -static -o program2 main.o');
+    check('terminal ld worked', $('filelist').textContent.indexOf('program2') >= 0, $('term').textContent.slice(-300));
     await termCmd('file program');
     check('terminal file works', /ELF 64-bit.*executable/.test($('term').textContent));
     await termCmd('hexdump main.o');
