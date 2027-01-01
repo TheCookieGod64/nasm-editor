@@ -28,6 +28,12 @@ setTimeout(async () => {
     check('highlight: comment colored', Array.from(hl.querySelectorAll('.tok-com')).some(e => e.textContent.indexOf('Hello World!') >= 0));
     check('highlight: register colored', hl.querySelector('.tok-reg') && hl.querySelector('.tok-reg').textContent === 'rax');
     check('highlight: number colored', hl.querySelector('.tok-num') && hl.querySelector('.tok-num').textContent === '10');
+    var saveEditor = $('editor').value;
+    $('editor').value = 'mov al, 0100_0111b\n'; $('editor').dispatchEvent(new window.Event('input'));
+    var binTok = $('highlightCode').querySelector('.tok-num');
+    check('highlight: binary literal with underscores is one token',
+      !!binTok && binTok.textContent === '0100_0111b', binTok ? binTok.textContent : 'none');
+    $('editor').value = saveEditor; $('editor').dispatchEvent(new window.Event('input'));
     check('highlight: label colored', Array.from(hl.querySelectorAll('.tok-lab')).some(e => e.textContent === '_start') && Array.from(hl.querySelectorAll('.tok-lab')).some(e => e.textContent === 'msg'));
     $('editor').value = 'nop ; hi there\n';
     $('editor').dispatchEvent(new window.Event('input'));

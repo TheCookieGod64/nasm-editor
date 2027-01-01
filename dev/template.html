@@ -1219,7 +1219,7 @@
         else out += escHtml(w);
         i += w.length; continue;
       }
-      if (/[0-9]/.test(c) && (m = /^(0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|[0-9][0-9a-fA-F]*[hH]|[01]+[bB]|[0-7]+[oOqQ]|[0-9]+[dD]?)/.exec(rest))) {
+      if (/[0-9]/.test(c) && (m = /^(0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|[0-9][0-9a-fA-F_]*[hH]|[01][01_]*[bB]|[0-7][0-7_]*[oOqQ]|[0-9][0-9_]*[dD]?)/.exec(rest))) {
         out += '<span class="tok-num">' + escHtml(m[0]) + '</span>'; i += m[0].length; continue;
       }
       out += escHtml(c); i++;
