@@ -1569,20 +1569,30 @@
     saveAll();                                   // everything, first
     notify('Baka!', 'Saved ' + files.size + ' files, layout, terminal history and calculator state. Closing this tab.', 'bad');
     log('Baka! \u2014 saved ' + files.size + ' files, layout, terminal history and calculator state. Closing this tab\u2026', 'err');
-    try { window.close(); } catch (e) { /* some browsers refuse outright */ }
-    // window.close() is only honoured for windows this script opened itself;
-    // a tab the user navigated to is refused by every browser. Fall back.
-    setTimeout(function () {
-      if (!window.closed) panicScreen();
-    }, 150);
+    panicScreen();
+    // window.close() is refused for tabs the user opened themselves, so the tab
+    // is emptied instead: about:blank always works and needs no permission.
+    // The panic screen gets a moment to be read first.
+    setTimeout(wipeTab, 2000);
+  }
+  function wipeTab() {
+    // Blank the document in place, so the page is gone even if the navigation
+    // is blocked (a sandboxed iframe, for instance), then move the URL.
+    try {
+      document.open();
+      document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>about:blank</title></head><body></body></html>');
+      document.close();
+    } catch (e) { /* sandboxed — try the navigation anyway */ }
+    try { location.replace('about:blank'); }
+    catch (e) { try { location.href = 'about:blank'; } catch (e2) {} }
   }
   function panicScreen() {
     var lines = [
       '<span class="dim">[0.000000]</span> nasm-editor: egg handler matched \u2192 <b>Baka!</b>',
       '<span class="ok">[0.000001] workspace, layout, terminal history and calculator state written to localStorage</span>',
       '<span class="ok">[0.000002] crash dump saved \u2014 reboot restores everything</span>',
-      '<span class="dim">[0.000003]</span> nasm-editor: window.close() called',
-      '<span class="dim">[0.000004]</span> browser refused \u2014 scripts may close only the windows they opened themselves',
+      '<span class="dim">[0.000003]</span> nasm-editor: notification sent',
+      '<span class="dim">[0.000004]</span> nasm-editor: about:blank in 2s',
       '<span class="dim">[0.000005]</span> CPU: 8 @ 3.400GHz  |  MEM: ' + files.size + ' workspace files',
       '',
       'BUG: unable to handle kernel paging request',
@@ -1600,7 +1610,7 @@
     div.innerHTML =
       '<div class="crashbox">' +
         '<div class="crashmsg">Baka!</div>' +
-        '<div class="crashsub">could not close this tab \u2014 everything saved, system halted</div>' +
+        '<div class="crashsub">everything saved \u2014 this tab empties in 2s</div>' +
         '<pre class="crashlog">' + lines + '</pre>' +
         '<div class="crashrow">' +
           '<button type="button" id="crashReboot" class="secondary">\u27f2 Reboot (restores your workspace)</button>' +

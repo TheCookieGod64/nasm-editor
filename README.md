@@ -43,7 +43,9 @@ window.addEventListener('message', e => {
 
 Both eggs raise a real OS notification through the `Notification` API — `Noice` and `Baka!` as the title, the matched bytes as the body. Permission is requested on the first interaction with the calculator window, because browsers only show the prompt from a user gesture. If permission is denied, unsupported, or blocked by the embedding page's permissions policy, the same text falls back to an in-page toast.
 
-`Noice` sends the notification and the calculator carries on. `Baka!` saves the workspace, layout, terminal history and calculator state, sends its notification, and calls `window.close()`. Note that `window.close()` is only honoured for windows a script opened itself — every browser refuses to close a tab the user navigated to, so after 150ms the page checks `window.closed` and, if the tab is still there, raises a kernel-panic screen with a reboot button that restores everything from the dump.
+`Noice` sends the notification and the calculator carries on. `Baka!` saves the workspace, layout, terminal history and calculator state, sends its notification, raises a kernel-panic screen, and two seconds later empties the tab.
+
+`window.close()` is deliberately not used: it is only honoured for windows a script opened itself, and every browser refuses to close a tab the user navigated to. Instead the tab is emptied in place with `document.open()` / `write()` / `close()` and then moved to `about:blank`. That needs no permission and works even when the navigation is blocked — a sandboxed iframe, for instance. The panic screen's reboot button reloads within that two-second window and restores everything from the dump.
 
 ## Debugger (Unicorn Engine WASM)
 
