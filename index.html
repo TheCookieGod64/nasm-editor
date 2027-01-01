@@ -203,10 +203,27 @@
 		"explorer terminal debug"
 		"calc     calc     calc"; }
   }
-  @media (max-width: 760px) {
+  @media (max-width: 900px) {
 	.deck { grid-template-columns: minmax(0,1fr);
 	  grid-template-areas: "explorer" "editor" "terminal" "calc" "compile" "link" "debug"; }
 	.tb-hint { display: none; }
+  }
+  /* touch devices: real 44px targets and 16px inputs so iOS does not auto-zoom */
+  @media (pointer: coarse) {
+	html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+	button, .ctab, .exp-tree li, .winbar .wb-btn, .winbar select, .dbg-row button, .dbg-bp button,
+	.editorbar button, .inspector button { touch-action: manipulation; }
+	button, .ctab, .exp-tree li, .winbar .wb-btn { min-height: 44px; }
+	.exp-tree li { padding: 10px 8px; }
+	.exp-tree button { min-height: 40px; min-width: 40px; padding: 8px 10px; }
+	.winbar .wb-btn { padding: 8px 12px; }
+	.winbar select { padding: 8px 10px; }
+	.ctab { padding: 11px 16px; }
+	.dbg-row button, .dbg-bp button { padding: 11px 14px; }
+	.editorbar button { padding: 10px 14px; }
+	.inspector button { padding: 11px 14px; }
+	input[type=text], select, textarea:not(#editor), .cin { font-size: 16px; }
+	#termin, #calcAsciiIn, #calcHexIn, #calcBinIn, #dbgStdin, #extra, #infile, #outfile { font-size: 16px; }
   }
   .win { background: linear-gradient(180deg, rgba(23,12,48,.88), rgba(9,5,26,.95));
 	border: 1px solid rgba(0,229,255,.45); border-radius: 6px;
