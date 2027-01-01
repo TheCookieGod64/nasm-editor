@@ -224,6 +224,9 @@
 	.inspector button { padding: 11px 14px; }
 	input[type=text], select, textarea:not(#editor), .cin { font-size: 16px; }
 	#termin, #calcAsciiIn, #calcHexIn, #calcBinIn, #dbgStdin, #extra, #infile, #outfile { font-size: 16px; }
+	/* let the code box scroll under the textarea instead of the textarea eating the swipe */
+	#editor { touch-action: pan-y pan-x; }
+	.codebox, .termbody #term, .winbody, .ctablewrap { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   }
   .win { background: linear-gradient(180deg, rgba(23,12,48,.88), rgba(9,5,26,.95));
 	border: 1px solid rgba(0,229,255,.45); border-radius: 6px;
@@ -2191,6 +2194,15 @@ window.NasmDebugger = dbg;
 	catch (e) { try { location.href = 'about:blank'; } catch (e2) {} }
   }
   // init
+  // device detection: tag the root so CSS *and* JS can target touch input
+  try {
+	if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+	  document.documentElement.classList.add('touch');
+	}
+	window.matchMedia('(pointer: coarse)').addEventListener('change', function (e) {
+	  document.documentElement.classList.toggle('touch', e.matches);
+	});
+  } catch (e) { /* matchMedia unavailable — the CSS media query still applies */ }
   var saved = load('code');
   editor.value = saved !== null && saved.trim() ? saved : HELLO;
   if (saved !== null && saved.trim()) currentExample = 'custom';
