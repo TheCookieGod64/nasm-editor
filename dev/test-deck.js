@@ -35,6 +35,11 @@ function makeDom(opts) {
         return Promise.resolve('granted');
       };
       w.Notification = FakeNotification;
+      if (opts.indexedDB) w.indexedDB = opts.indexedDB;
+      if (opts.prompt) w.prompt = opts.prompt;
+      if (opts.localStorage) {
+        Object.defineProperty(w, 'localStorage', { value: opts.localStorage, configurable: true });
+      }
     }
   });
   const { window } = dom;
@@ -54,7 +59,7 @@ function makeDom(opts) {
     (target || window).dispatchEvent(ev);
     return ev;
   };
-  return { dom, window, document, $, type, ptr, notifCalls };
+  return { dom, window, document, $, type, ptr, notifCalls, doc: document, win: window };
 }
 
 setTimeout(async () => {
@@ -442,6 +447,101 @@ setTimeout(async () => {
       dom3.window.localStorage.getItem('nasm-editor:crashdump') === null);
   } catch (e) { console.log('EXCEPTION (dump restore)', (e && e.stack) || e); fail++; }
 
+
+
+  // A stand-in for IndexedDB: async in the same shape, kept in memory so the
+  // pages below share one "database" across reloads.
+  const db = {
+    stores: {},
+    open() {
+      const self = this, req = {};
+      req.result = self;
+      setTimeout(() => {
+        if (!self.stores.workspace) {
+          self.stores.workspace = {};
+          if (req.onupgradeneeded) req.onupgradeneeded({ target: req });
+        }
+        if (req.onsuccess) req.onsuccess(req);
+      }, 1);
+      return req;
+    },
+    close() {},
+    createObjectStore(n) { this.stores[n] = this.stores[n] || {}; return {}; },
+    transaction(n) {
+      const self = this;
+      return { objectStore: () => ({
+        put: (v, k) => { const r = {}; setTimeout(() => {
+          self.stores[n][k] = v;
+          if (r.onsuccess) r.onsuccess(r);
+        }, 1); return r; },
+        get: (k) => { const r = {}; setTimeout(() => { r.result = self.stores[n][k];
+          if (r.onsuccess) r.onsuccess(r); }, 1); return r; }
+      }) };
+    }
+  };
+  const names = (page) => Array.from(page.doc.getElementById('filelist').children)
+    .map(r => (r.querySelector('.fname2') || {}).textContent).filter(Boolean);
+  const addFile = (page, name) => { page.win.prompt = () => name; page.doc.getElementById('newFileBtn').click(); page.win.prompt = () => null; };
+
+  // ---- page 1: build a multi-file workspace, exactly like the user's
+  const page1 = await makeDom({ notification: { permission: 'denied' }, indexedDB: db });
+  await tick(40);
+  check('page 1 starts with the default workspace',
+    page1.doc.getElementById('filelist').children.length === 1,
+    page1.doc.getElementById('filelist').children.length);
+  ['macros.inc', 'data.inc', 'util.asm'].forEach(n => addFile(page1, n));
+  await tick(10);
+  check('page 1 has main.asm + 3 new files', names(page1).length === 4, names(page1).join(', '));
+  page1.doc.getElementById('editor').value = '; saved on page one';
+  page1.doc.getElementById('editor').dispatchEvent(new page1.win.Event('input'));
+  await tick(1500);   // scheduleSave debounce (700 ms) + the async IDB round trip
+
+  // ---- page 2: a fresh page must come back with the whole workspace
+  const page2 = await makeDom({ notification: { permission: 'denied' }, indexedDB: db });
+  await tick(80);
+  const n2 = names(page2);
+  check('macros.inc survives a reload', n2.indexOf('macros.inc') >= 0, n2.join(', '));
+  check('data.inc survives a reload', n2.indexOf('data.inc') >= 0, n2.join(', '));
+  check('util.asm survives a reload', n2.indexOf('util.asm') >= 0, n2.join(', '));
+  check('all four files come back', n2.length === 4, n2.length);
+  check('the saved buffer comes back',
+    page2.doc.getElementById('editor').value === '; saved on page one',
+    page2.doc.getElementById('editor').value);
+  check('the file count reflects the restore',
+    page2.doc.getElementById('expCount').textContent === '4 files',
+    page2.doc.getElementById('expCount').textContent);
+
+  // ---- a later edit must persist too, without resurrecting the defaults
+  page2.doc.getElementById('editor').value = '; page two edit';
+  page2.doc.getElementById('editor').dispatchEvent(new page2.win.Event('input'));
+  await tick(1500);
+  const page3 = await makeDom({ notification: { permission: 'denied' }, indexedDB: db });
+  await tick(80);
+  check('a reload keeps the same file set', names(page3).length === 4, names(page3).length);
+  check('later edits persist too',
+    page3.doc.getElementById('editor').value === '; page two edit',
+    page3.doc.getElementById('editor').value);
+
+  // ---- localStorage fallback: no IndexedDB at all (e.g. Chrome on file://)
+  const sharedStore = {};
+  const sharedLS = {
+    getItem: k => (k in sharedStore ? sharedStore[k] : null),
+    setItem: (k, v) => { sharedStore[k] = String(v); },
+    removeItem: k => { delete sharedStore[k]; }
+  };
+  const fb1 = await makeDom({ notification: { permission: 'denied' }, localStorage: sharedLS });
+  await tick(40);
+  addFile(fb1, 'fallback.inc');
+  await tick(20);
+  await tick(1500);
+  const fb2 = await makeDom({ notification: { permission: 'denied' }, localStorage: sharedLS });
+  await tick(80);
+  check('the localStorage fallback restores files when IndexedDB is unavailable',
+    names(fb2).indexOf('fallback.inc') >= 0, names(fb2).join(', '));
+  check('the fallback keeps both files', names(fb2).length === 2, names(fb2).length);
+
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
 }, 400);
+
+

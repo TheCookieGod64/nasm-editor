@@ -17,6 +17,8 @@ Press **✥ Edit layout** (or `E`) to turn on edit mode. Title bars become grab 
 
 Files live in the Explorer. **⇪ Import** (or drag & drop onto the Explorer) pulls existing files off your PC into the workspace, and **✎ Rename**, the `F2` key or double-clicking a file name renames one — Enter commits, Escape cancels. The file open in the editor is tracked separately from the *Input file* field of step 1: that field is only an argument of the `nasm` command, so editing it never creates or renames workspace files.
 
+The **whole workspace** — every file, its bytes and the file that is open — is saved to **IndexedDB** (`nasm-editor` / store `workspace` / key `current`) about 700 ms after any change, and restored on the next load. A refresh no longer drops your `.inc` files or reopens `main.asm`. Where IndexedDB is unavailable (Chrome on `file://`), a text-only `localStorage` fallback keeps the source files alive.
+
 The terminal follows the bottom of its output while you are at the bottom; scrolling up detaches it so you can read back without being yanked down.
 
 ## Calculator — ASCII ↔ HEX ↔ BINARY

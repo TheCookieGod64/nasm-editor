@@ -338,7 +338,6 @@
         <button type="button" id="inspDownload" class="secondary">Download</button>
       </div>
       <div class="note" id="runNote"></div>
-      <p class="hint">Only this workspace exists here — nothing else. Click a source file to open it in the editor; click a binary to inspect and download it.</p>
     </div>
   </div>
 
@@ -364,7 +363,6 @@
           </div>
         </div>
       </div>
-      <p class="hint">NASM syntax · <span class="mono">;</span> starts a comment · Tab inserts one tab byte (0x09). Rename with <b>✎</b> or <span class="mono">F2</span>.</p>
     </div>
   </div>
 
@@ -372,7 +370,6 @@
     <div class="winbar">
       <span class="wintitle">Terminal</span>
       <span class="winspacer"></span>
-      <span class="winmeta mono">nasm / ld / gcc / debug</span>
     </div>
     <div class="winbody termbody">
       <pre id="term"></pre>
@@ -389,7 +386,6 @@
     <div class="winbar">
       <span class="wintitle">ASCII ↔ HEX ↔ BINARY</span>
       <span class="winspacer"></span>
-      <span class="winmeta mono">handwritten · 0 deps</span>
     </div>
     <div class="winbody calcbody">
       <div class="calctabs" role="tablist" aria-label="Calculator representation">
@@ -450,7 +446,6 @@
       <div class="row">
         <button id="compileBtn">Compile with NASM</button>
       </div>
-      <p class="hint">Just fill in the fields above. The exact command is shown and sent to the terminal. A flat .bin auto-downloads.</p>
     </div>
   </div>
 
@@ -475,7 +470,6 @@
         <button id="linkBtn">Link</button>
         <span class="autonote">auto-downloads the binary</span>
       </div>
-      <p class="hint" id="linkHint">Prefer typing it yourself? The terminal takes full <span class="mono">ld</span>/<span class="mono">gcc</span> commands too.</p>
     </div>
   </div>
 
@@ -484,7 +478,6 @@
       <span class="wintitle"><span class="step">3</span>Debug with Unicorn WASM</span>
     </div>
     <div class="winbody" style="max-height:520px">
-      <p class="hint">Real x86-64 CPU emulation in WebAssembly — single-step, breakpoints, registers, stack and syscalls, 100% offline. Also drivable from the terminal with <span class="mono">debug</span>.</p>
       <div class="dbg-status mono" id="dbgStatus">Idle — press "Load &amp; Debug" to load the editor's code.</div>
       <div class="dbg-row">
         <button id="loadDbgBtn">Load &amp; Debug</button>
@@ -681,6 +674,105 @@
   function store(k, v) { try { localStorage.setItem('nasm-editor:' + k, v); } catch (e) {} }
   function load(k) { try { return localStorage.getItem('nasm-editor:' + k); } catch (e) { return null; } }
 
+  /* ================= workspace persistence =================
+     The whole workspace used to be memory-only: only the editor buffer was
+     saved (under the key "code"), so a reload kept main.asm and dropped every
+     other file — and whatever file happened to be open became main.asm.
+     Now the full file map goes to IndexedDB, with a localStorage fallback for
+     the environments that have none (Chrome blocks IndexedDB on file://). */
+  var DB_NAME = 'nasm-editor', DB_STORE = 'workspace', DB_VERSION = 1;
+  var dbPromise = null, dbDead = false;
+  var booted = false, saveTimer = null, userTouchedEditor = false;
+
+  function openDB() {
+    if (dbDead) return Promise.reject(new Error('IndexedDB unavailable'));
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function (res, rej) {
+      if (typeof indexedDB === 'undefined' || !indexedDB.open) { dbDead = true; rej(new Error('no IndexedDB')); return; }
+      var req;
+      try { req = indexedDB.open(DB_NAME, DB_VERSION); } catch (e) { dbDead = true; rej(e); return; }
+      req.onupgradeneeded = function () { req.result.createObjectStore(DB_STORE); };
+      req.onsuccess = function () { res(req.result); };
+      req.onerror = function () { dbDead = true; rej(req.error || new Error('open failed')); };
+      req.onblocked = function () { dbDead = true; rej(new Error('blocked')); };
+    });
+    dbPromise.catch(function () { dbDead = true; });
+    return dbPromise;
+  }
+
+  function serializeWorkspace() {
+    var out = [];
+    files.forEach(function (bytes, name) {
+      out.push({ n: name, b: bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes) });
+    });
+    return { v: 1, active: activeFile, files: out };
+  }
+  // localStorage fallback: text sources only, and capped so we never blow the
+  // ~5 MB quota with build output.
+  function fallbackSave(snap) {
+    try {
+      var keep = {}, total = 0;
+      snap.files.forEach(function (f) {
+        if (!/\.(asm|s|inc|h|mac|txt|lst|map|md|json)$/i.test(f.n)) return;
+        var s = new TextDecoder().decode(f.b);
+        if (total + s.length > 4000000) return;
+        keep[f.n] = s;
+        total += s.length;
+      });
+      store('workspace-fallback', JSON.stringify({ active: snap.active, files: keep }));
+    } catch (e) { /* quota — the in-memory workspace still works */ }
+  }
+  function fallbackLoad() {
+    var raw = load('workspace-fallback');
+    if (!raw) return null;
+    try {
+      var o = JSON.parse(raw), out = { v: 1, active: o.active, files: [] };
+      Object.keys(o.files || {}).forEach(function (n) {
+        out.files.push({ n: n, b: enc(o.files[n]) });
+      });
+      return out.files.length ? out : null;
+    } catch (e) { return null; }
+  }
+  function saveWorkspace() {
+    if (!booted) return;
+    var snap = serializeWorkspace();
+    openDB().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).put(snap, 'current');
+        tx.oncomplete = res;
+        tx.onerror = function () { rej(tx.error); };
+      });
+    }).catch(function () { fallbackSave(snap); });
+    store('code', editor.value);          // legacy key, kept so an upgrade still has something
+  }
+  function scheduleSave() {
+    if (!booted) return;
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () { saveTimer = null; saveWorkspace(); }, 700);
+  }
+  function loadWorkspace() {
+    return openDB().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction(DB_STORE, 'readonly');
+        var r = tx.objectStore(DB_STORE).get('current');
+        r.onsuccess = function () { res(r.result || null); };
+        r.onerror = function () { rej(r.error); };
+      });
+    }).catch(function () { return fallbackLoad(); });
+  }
+  function applyWorkspace(snap) {
+    if (!snap || !snap.files || !snap.files.length) return false;
+    files.clear();
+    snap.files.forEach(function (f) {
+      if (!f || !f.n) return;
+      files.set(f.n, f.b instanceof Uint8Array ? f.b : new Uint8Array(f.b));
+    });
+    if (snap.active && files.has(snap.active)) activeFile = snap.active;
+    else activeFile = Array.from(files.keys())[0];
+    return true;
+  }
+
   function syncEditor() {
     if (!activeFile) return;
     files.set(activeFile, enc(editor.value));
@@ -715,6 +807,7 @@
   function afterCmd(line, res) {
     if (res.clear) { term.innerHTML = ''; }
     else res.lines.forEach(function (l) { log(l.t, l.err ? 'err' : ''); });
+    scheduleSave();
     renderExplorer();
     if (!hadError(res) && !res.clear) {
       var toks = line.trim().split(/\s+/);
@@ -841,6 +934,7 @@
             files.delete(name);
             if (selectedFile === name) { selectedFile = null; $('inspector').style.display = 'none'; }
             renderExplorer();
+            scheduleSave();
           }
         });
         li.appendChild(del);
@@ -862,6 +956,7 @@
     files.set(name, enc(/\.(asm|inc|s)$/i.test(name) ? '; ' + name + '\n\n' : ''));
     selectedFile = name;
     openTextFile(name);
+    scheduleSave();
   });
   $('refreshBtn').addEventListener('click', function () { renderExplorer(); });
   $('inspDownload').addEventListener('click', function () { if (selectedFile && files.has(selectedFile)) download(selectedFile); });
@@ -889,6 +984,7 @@
     }
     if ($('linkinputs').value.trim() === oldName) { $('linkinputs').value = newName; refreshLinkPreview(); }
     renderExplorer();
+    scheduleSave();
     log('renamed ' + oldName + ' -> ' + newName);
     return true;
   }
@@ -966,6 +1062,7 @@
     })).then(function () {
       stickBottom = true;
       renderExplorer();
+      scheduleSave();
       if (ok) log('Imported ' + ok + ' file(s) into the workspace. Click a source file to open it.');
     });
   }
@@ -1028,11 +1125,9 @@
       lastOutput = out;
       if (fmt === 'bin') {
         $('linkBtn').disabled = true;
-        $('linkHint').textContent = 'Flat binary — nothing to link. It auto-downloaded; a copy is in the Explorer too.';
         showRunNote(out, true);
       } else {
         $('linkBtn').disabled = false;
-        $('linkHint').textContent = 'Same wrapped style as step 1. Prefer typing it yourself? The terminal below takes full ld/gcc commands too.';
         $('linkinputs').value = out;
         refreshLinkPreview();
       }
@@ -1148,10 +1243,12 @@
     else if (bottom > box.scrollTop + box.clientHeight - 8) box.scrollTop = bottom - box.clientHeight + 8;
   }
   editor.addEventListener('input', function () {
+    userTouchedEditor = true;
     renderEditor();
     store('code', editor.value);
     syncEditor();
     followCaret();
+    scheduleSave();
   });
   editor.addEventListener('keydown', function (e) {
     if (e.key === 'Tab') {
@@ -1607,6 +1704,21 @@
   log('  ld -o program main.o        (or: gcc -nostdlib -static -o program main.o)');
   log('  debug                       load into the Unicorn WASM debugger (then "debug step"/"debug run")');
   log('Type "help" for all commands.');
+
+  // Pull the full workspace out of IndexedDB and take over. Until this
+  // resolves scheduleSave() is a no-op, so the default workspace built above
+  // can never overwrite what is already stored.
+  loadWorkspace().then(function (snap) {
+    if (userTouchedEditor) return;
+    if (snap && applyWorkspace(snap)) {
+      openTextFile(activeFile);
+      log('Workspace restored: ' + files.size + ' file(s), ' + activeFile + ' open.');
+    }
+  }).then(function () {
+    booted = true;
+    saveWorkspace();
+  });
+  window.addEventListener('pagehide', saveWorkspace);
 })();
 </script>
 </body>
