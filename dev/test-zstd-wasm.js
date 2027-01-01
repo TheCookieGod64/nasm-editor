@@ -49,6 +49,29 @@ createZstdModule({ wasmBinary: wasm }).then(function (mod) {
   const emptyOut = decompress(new Uint8Array(fs.readFileSync('/tmp/zst_empty.zst')));
   check('zstd-wasm: decompresses an empty frame', emptyOut.length === 0);
 
+  // compress a payload and decompress it back (the export path)
+  function compress(bytes, level) {
+    const src = malloc(bytes.length);
+    mod.HEAPU8.set(bytes, src);
+    const bound = Number(mod._zstd_compress_bound(bytes.length));
+    const dst = malloc(bound);
+    const out = Number(mod._zstd_compress_buf(src, bytes.length, dst, bound, level == null ? 3 : level));
+    if (mod._zstd_is_error(out)) throw new Error('compress error ' + out);
+    const result = Buffer.from(mod.HEAPU8.subarray(dst, dst + out));
+    free(src); free(dst);
+    return result;
+  }
+  const payload = Buffer.from('The quick brown fox jumps over the lazy dog. '.repeat(100) + '\nHello, world!\n');
+  const compressed = compress(payload, 3);
+  check('zstd-wasm: compresses a payload', compressed.length < payload.length, compressed.length + ' < ' + payload.length);
+  const back = decompress(new Uint8Array(compressed));
+  check('zstd-wasm: compress/decompress round-trips', back.equals(payload));
+
+  // the compressed output is a real zstd frame the system tool can read
+  fs.writeFileSync('/tmp/zst_self_compress.zst', compressed);
+  execSync('zstd -q -d -f /tmp/zst_self_compress.zst -o /tmp/zst_self_compress.out');
+  check('zstd-wasm: system zstd reads our compressed output', Buffer.from(fs.readFileSync('/tmp/zst_self_compress.out')).equals(payload));
+
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
 }).catch(function (e) {

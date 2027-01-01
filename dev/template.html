@@ -346,13 +346,13 @@
         <span class="exp-actions">
           <button type="button" id="newFileBtn" class="secondary exp-btn" title="New file">+ File</button>
           <button type="button" id="importBtn" class="secondary exp-btn" title="Import files from your PC (or drop them here)">⇪ Import</button>
-          <button type="button" id="zipBtn" class="secondary exp-btn" title="Download the whole workspace as a ZIP (works off a USB stick)">⇩ ZIP</button>
-          <button type="button" id="unzipBtn" class="secondary exp-btn" title="Open a ZIP / TAR / TAR.GZ / TAR.ZST into the workspace">⇧ Unzip</button>
+          <button type="button" id="zipBtn" class="secondary exp-btn" title="Export the whole workspace as a zstd-compressed tar (workspace.tar.zst)">⇩ zstd</button>
+          <button type="button" id="unzipBtn" class="secondary exp-btn" title="Open a .zst or .7z archive into the workspace">⇧ Import</button>
           <button type="button" id="refreshBtn" class="secondary exp-btn" title="Refresh">⟳</button>
         </span>
       </div>
       <input type="file" id="importInput" multiple style="display:none" aria-label="Import files">
-      <input type="file" id="unzipInput" accept=".zip,.tar,.gz,.tgz,.zst,.tar.zst,.tar.gz,application/zip,application/x-tar,application/gzip,application/zstd" style="display:none" aria-label="Open an archive">
+      <input type="file" id="unzipInput" accept=".zst,.tar.zst,.7z,application/zstd,application/x-7z-compressed" style="display:none" aria-label="Open an archive">
       <div class="exp-root">▾ Workspace</div>
       <ul id="filelist" class="exp-tree"></ul>
       <div id="inspector" class="inspector" style="display:none">
@@ -1093,19 +1093,22 @@
   $('importInput').addEventListener('change', function () { importFiles(this.files); this.value = ''; });
 
   /* ---------------- workspace archive: zip out, zip/tar/gz/zst in ---------------- */
+  // export the workspace as a zstd-compressed tar (tar.zst) — the only export format
   function zipWorkspace() {
     if (typeof Archive === 'undefined') { log('archive support not loaded', 'err'); return; }
     var list = [];
     files.forEach(function (bytes, name) { list.push({ name: name, data: bytes }); });
-    if (!list.length) { log('nothing to zip — the workspace is empty', 'err'); return; }
-    var zip = Archive.zipCreate(list);
-    if (typeof URL === 'undefined' || !URL.createObjectURL) { log('cannot download here', 'err'); return; }
-    var url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
-    var a = document.createElement('a');
-    a.href = url; a.download = 'workspace.zip';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
-    log('zipped ' + list.length + ' file(s) into workspace.zip (' + zip.length + ' bytes) — copy it to a USB stick.');
+    if (!list.length) { log('nothing to export — the workspace is empty', 'err'); return; }
+    var tar = Archive.tarCreate(list);
+    Archive.zstdCompress(tar).then(function (zst) {
+      if (typeof URL === 'undefined' || !URL.createObjectURL) { log('cannot download here', 'err'); return; }
+      var url = URL.createObjectURL(new Blob([zst], { type: 'application/zstd' }));
+      var a = document.createElement('a');
+      a.href = url; a.download = 'workspace.tar.zst';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      log('exported ' + list.length + ' file(s) to workspace.tar.zst (' + tar.length + ' → ' + zst.length + ' bytes) — copy it to a USB stick.');
+    }).catch(function (e) { log('export failed: ' + (e && e.message ? e.message : e), 'err'); });
   }
   function unzipBytes(bytes, label) {
     if (typeof Archive === 'undefined') { log('archive support not loaded', 'err'); return; }
@@ -1149,8 +1152,8 @@
     card.addEventListener('drop', function (e) {
       if (!e.dataTransfer || !e.dataTransfer.files) return;
       var list = Array.prototype.slice.call(e.dataTransfer.files);
-      // a single archive is unpacked; anything else is imported as-is
-      if (list.length === 1 && /\.((tar\.)?(zip|tar|gz|tgz|zst)|tar\.(gz|zst))$/i.test(list[0].name)) {
+      // a single zstd or 7z archive is unpacked; anything else is imported as-is
+      if (list.length === 1 && /\.(tar\.)?(zst|7z)$/i.test(list[0].name)) {
         unzipFile(list[0]);
       } else {
         importFiles(e.dataTransfer.files);
@@ -1660,6 +1663,48 @@ function ensureZstd() {
     return files;
   }
 
+  /* ---------------- tar pack (ustar) ---------------- */
+  function setOctal(buf, off, len, val) {
+    var s = val.toString(8);
+    while (s.length < len - 1) s = '0' + s;
+    var bytes = new TextEncoder().encode(s + '\x00');
+    buf.set(bytes.subarray(0, len), off);
+  }
+  function tarCreate(files) {
+    // files: [{name, data:Uint8Array}]
+    var chunks = [];
+    var now = Math.floor(new Date().getTime() / 1000);
+    var enc = new TextEncoder();
+    files.forEach(function (f) {
+      var nameBytes = enc.encode(f.name);
+      var hdr = new Uint8Array(512);
+      hdr.set(nameBytes.subarray(0, 100), 0);            // name
+      setOctal(hdr, 100, 8, 0o644);                       // mode
+      setOctal(hdr, 108, 8, 0);                           // uid
+      setOctal(hdr, 116, 8, 0);                           // gid
+      setOctal(hdr, 124, 12, f.data.length);              // size
+      setOctal(hdr, 136, 12, now);                        // mtime
+      hdr.fill(0x20, 148, 156);                           // checksum placeholder
+      hdr[156] = 0x30;                                    // typeflag '0' = regular file
+      hdr.set(enc.encode('ustar\x00'), 257);              // magic
+      hdr.set(enc.encode('00'), 263);                     // version
+      var sum = 0;
+      for (var i = 0; i < 512; i++) sum += hdr[i];
+      var cs = sum.toString(8);
+      while (cs.length < 6) cs = '0' + cs;
+      hdr.set(enc.encode(cs + '\x00 '), 148);             // checksum
+      chunks.push(hdr);
+      var padded = new Uint8Array(Math.ceil(f.data.length / 512) * 512);
+      padded.set(f.data, 0);
+      chunks.push(padded);
+    });
+    chunks.push(new Uint8Array(1024));                    // two zero blocks
+    var total = chunks.reduce(function (a, c) { return a + c.length; }, 0);
+    var out = new Uint8Array(total), pos = 0;
+    chunks.forEach(function (c) { out.set(c, pos); pos += c.length; });
+    return out;
+  }
+
   /* ---------------- gzip unpack (RFC 1952) ---------------- */
   function gunzip(bytes) {
     // magic is 1f 8b (gzip) + 08 (deflate); the 4th byte is FLG and varies
@@ -1695,28 +1740,49 @@ function ensureZstd() {
       }
     });
   }
+  // compress bytes into a zstd frame (level 3 by default)
+  function zstdCompress(bytes, level) {
+    return ensureZstd().then(function (mod) {
+      var malloc = mod._malloc, free = mod._free;
+      var src = malloc(bytes.length);
+      mod.HEAPU8.set(bytes, src);
+      var bound = Number(mod._zstd_compress_bound(bytes.length));
+      var dst = malloc(bound);
+      try {
+        var out = mod._zstd_compress_buf(src, bytes.length, dst, bound, level == null ? 3 : level);
+        if (mod._zstd_is_error(out)) throw new Error('zstd: compress failed (code ' + out + ')');
+        return new Uint8Array(mod.HEAPU8.subarray(dst, dst + out)).slice();
+      } finally {
+        free(src); free(dst);
+      }
+    });
+  }
+
+  /* ---------------- 7z unpack (LZMA/LZMA2) ---------------- */
+  function sevenZExtract(bytes) {
+    // placeholder until the LZMA2 range-coder is wired in
+    return Promise.reject(new Error('7z: not yet supported'));
+  }
 
   /* ---------------- auto-detect + extract ---------------- */
+  // only zstd and 7z are accepted on import; zip/gz/xz are rejected by design
+  var SEVENZ_MAGIC = [0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C];
   function isTar(bytes) {
     if (bytes.length < 512) return false;
     var magic = str(bytes, 257, 6);
     return magic === 'ustar\x00' || magic === 'ustar ' || /^ustar/.test(magic);
   }
   function detect(bytes) {
-    if (bytes.length >= 4 && u32(bytes, 0) === 0x04034b50) return 'zip';
-    if (bytes.length >= 3 && bytes[0] === 0x1f && bytes[1] === 0x8b && bytes[2] === 0x08) return 'gzip';
+    if (bytes.length >= 6 && bytes[0] === 0x37 && bytes[1] === 0x7A && bytes[2] === 0xBC && bytes[3] === 0xAF && bytes[4] === 0x27 && bytes[5] === 0x1C) return '7z';
     if (bytes.length >= 4 && u32(bytes, 0) === ZSTD_MAGIC) return 'zstd';
-    if (isTar(bytes)) return 'tar';
     return 'unknown';
   }
-  // async: zstd decompresses through the WASM module, the rest are synchronous
+  // async: zstd/7z decompress through the WASM module
   function extract(bytes) {
     var kind = detect(bytes);
-    if (kind === 'zip') return Promise.resolve({ kind: 'zip', files: zipExtract(bytes) });
-    if (kind === 'gzip') return Promise.resolve({ kind: 'gzip', files: tarExtract(gunzip(bytes)) });
     if (kind === 'zstd') return zstdDecompress(bytes).then(function (raw) { return { kind: 'zstd', files: tarExtract(raw) }; });
-    if (kind === 'tar') return Promise.resolve({ kind: 'tar', files: tarExtract(bytes) });
-    return Promise.reject(new Error('archive: unrecognised format (not zip, tar, tar.gz or tar.zst)'));
+    if (kind === '7z') return sevenZExtract(bytes);
+    return Promise.reject(new Error('archive: only zstd and 7z are accepted (zip, gz, xz and tar are not)'));
   }
 
   var api = {
@@ -1725,8 +1791,11 @@ function ensureZstd() {
     inflate: inflate,
     zipExtract: zipExtract,
     tarExtract: tarExtract,
+    tarCreate: tarCreate,
     gunzip: gunzip,
     zstdDecompress: zstdDecompress,
+    zstdCompress: zstdCompress,
+    sevenZExtract: sevenZExtract,
     detect: detect,
     extract: extract
   };
