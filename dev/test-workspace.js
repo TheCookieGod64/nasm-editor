@@ -151,9 +151,15 @@ setTimeout(async () => {
     check('terminal is a window in the deck', !!$('winTerminal') && $('winTerminal').contains($('term')));
     check('editor is a window in the deck', !!$('winEditor') && $('winEditor').contains($('editor')));
     check('explorer is a window in the deck', !!$('winExplorer') && $('winExplorer').contains($('filelist')));
-    check('seven windows, one slot each, no overlap', (() => {
+    check('eight windows, one slot each, no overlap', (() => {
       const a = Array.from($('deck').querySelectorAll('.win')).map(w => w.style.gridArea);
-      return a.length === 7 && new Set(a).size === a.length;
+      return a.length === 8 && new Set(a).size === a.length;
+    })());
+    check('archive is its own window, not in the Explorer', (() => {
+      const w = $('winArchive');
+      return !!w && w.contains($('zipBtn')) && w.contains($('zstdBtn')) && w.contains($('unzipBtn')) &&
+        !$('winExplorer').contains($('zipBtn')) && !$('winExplorer').contains($('zstdBtn')) &&
+        !$('winExplorer').contains($('unzipBtn'));
     })());
     check('the old <main> grid is gone', !document.querySelector('main'));
 

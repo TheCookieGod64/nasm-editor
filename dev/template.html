@@ -190,22 +190,24 @@
   /* ---------------- tiling deck: every panel is a window ---------------- */
   .deck { max-width: 1400px; margin: 0 auto; padding: 16px; display: grid; gap: 16px;
     grid-template-columns: 250px repeat(4, minmax(0,1fr)) 280px;
-    grid-template-rows: auto auto auto;
+    grid-template-rows: auto auto auto auto;
     grid-template-areas:
       "explorer editor   editor   editor   editor   compile"
       "explorer editor   editor   editor   editor   link"
-      "explorer terminal terminal calc     calc     debug"; }
+      "explorer terminal terminal calc     calc     debug"
+      "archive  archive  archive  archive  archive  archive"; }
   @media (max-width: 1180px) {
     .deck { grid-template-columns: 240px repeat(2, minmax(0,1fr));
       grid-template-areas:
         "explorer editor   compile"
         "explorer editor   link"
         "explorer terminal debug"
-        "calc     calc     calc"; }
+        "calc     calc     calc"
+        "archive  archive  archive"; }
   }
   @media (max-width: 900px) {
     .deck { grid-template-columns: minmax(0,1fr);
-      grid-template-areas: "explorer" "editor" "terminal" "calc" "compile" "link" "debug"; }
+      grid-template-areas: "explorer" "editor" "terminal" "calc" "compile" "link" "debug" "archive"; }
     .tb-hint { display: none; }
   }
   /* touch devices: real 44px targets and 16px inputs so iOS does not auto-zoom */
@@ -250,6 +252,8 @@
   .winbody > .hint { margin: 8px 0 0; }
   /* panes that stretch to fill their slot instead of leaving dead space */
   .termbody, .editbody { display: flex; flex-direction: column; }
+  .archbody { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .archbody.drop { border-color: #69f0ae; box-shadow: 0 0 20px rgba(105,240,174,.55), inset 0 0 30px rgba(105,240,174,.08); }
   .termbody #term { flex: 1 1 auto; height: auto; min-height: 200px; }
   .editbody .codebox { flex: 1 1 auto; max-height: none; min-height: 320px; }
   .calcbody .ctablewrap { flex: 1 1 auto; max-height: none; min-height: 80px; }
@@ -346,14 +350,10 @@
         <span class="exp-actions">
           <button type="button" id="newFileBtn" class="secondary exp-btn" title="New file">+ File</button>
           <button type="button" id="importBtn" class="secondary exp-btn" title="Import files from your PC (or drop them here)">⇪ Import</button>
-          <button type="button" id="zipBtn" class="secondary exp-btn" title="Export the whole workspace as a ZIP (workspace.zip)">⇩ ZIP</button>
-          <button type="button" id="zstdBtn" class="secondary exp-btn" title="Export the whole workspace as a zstd-compressed tar (workspace.tar.zst)">⇩ zstd</button>
-          <button type="button" id="unzipBtn" class="secondary exp-btn" title="Open a .zip, .zst or .7z archive into the workspace">⇧ Import</button>
           <button type="button" id="refreshBtn" class="secondary exp-btn" title="Refresh">⟳</button>
         </span>
       </div>
       <input type="file" id="importInput" multiple style="display:none" aria-label="Import files">
-      <input type="file" id="unzipInput" accept=".zip,.zst,.tar.zst,.7z,application/zip,application/zstd,application/x-7z-compressed" style="display:none" aria-label="Open an archive">
       <div class="exp-root">▾ Workspace</div>
       <ul id="filelist" class="exp-tree"></ul>
       <div id="inspector" class="inspector" style="display:none">
@@ -362,6 +362,19 @@
         <button type="button" id="inspDownload" class="secondary">Download</button>
       </div>
       <div class="note" id="runNote"></div>
+    </div>
+  </div>
+
+  <div class="win" id="winArchive" style="grid-area: archive">
+    <div class="winbar">
+      <span class="wintitle">Archive</span>
+      <span class="winspacer"></span>
+    </div>
+    <div class="winbody archbody" id="archBody">
+      <button type="button" id="zipBtn" class="secondary exp-btn" title="Export the whole workspace as a ZIP (workspace.zip)">⇩ ZIP</button>
+      <button type="button" id="zstdBtn" class="secondary exp-btn" title="Export the whole workspace as a zstd-compressed tar (workspace.tar.zst)">⇩ zstd</button>
+      <button type="button" id="unzipBtn" class="secondary exp-btn" title="Open a .zip, .zst or .7z archive into the workspace">⇧ Import</button>
+      <input type="file" id="unzipInput" accept=".zip,.zst,.tar.zst,.7z,application/zip,application/zstd,application/x-7z-compressed" style="display:none" aria-label="Open an archive">
     </div>
   </div>
 
@@ -1160,23 +1173,29 @@
   });
 
   (function () {
-    var card = document.querySelector('.explorer');
-    if (!card) return;
-    ['dragenter', 'dragover'].forEach(function (t) {
-      card.addEventListener(t, function (e) { e.preventDefault(); e.stopPropagation(); card.classList.add('drop'); });
+    function wireDrop(el, onDrop) {
+      if (!el) return;
+      ['dragenter', 'dragover'].forEach(function (t) {
+        el.addEventListener(t, function (e) { e.preventDefault(); e.stopPropagation(); el.classList.add('drop'); });
+      });
+      ['dragleave', 'drop'].forEach(function (t) {
+        el.addEventListener(t, function (e) { e.preventDefault(); e.stopPropagation(); el.classList.remove('drop'); });
+      });
+      el.addEventListener('drop', function (e) {
+        if (!e.dataTransfer || !e.dataTransfer.files) return;
+        onDrop(e.dataTransfer.files);
+      });
+    }
+    var ARCHIVE_RE = /\.(zip|tar\.zst|zst|7z)$/i;
+    // Explorer: plain files are imported as-is; a single archive is opened
+    wireDrop(document.querySelector('.explorer'), function (list) {
+      if (list.length === 1 && ARCHIVE_RE.test(list[0].name)) unzipFile(list[0]);
+      else importFiles(list);
     });
-    ['dragleave', 'drop'].forEach(function (t) {
-      card.addEventListener(t, function (e) { e.preventDefault(); e.stopPropagation(); card.classList.remove('drop'); });
-    });
-    card.addEventListener('drop', function (e) {
-      if (!e.dataTransfer || !e.dataTransfer.files) return;
-      var list = Array.prototype.slice.call(e.dataTransfer.files);
-      // a single zstd or 7z archive is unpacked; anything else is imported as-is
-      if (list.length === 1 && /\.(tar\.)?(zst|7z)$/i.test(list[0].name)) {
-        unzipFile(list[0]);
-      } else {
-        importFiles(e.dataTransfer.files);
-      }
+    // Archive window: opens the dropped archive
+    wireDrop($('archBody'), function (list) {
+      if (list.length === 1) unzipFile(list[0]);
+      else log('drop a single archive', 'err');
     });
   })();
   function showRunNote(name, isBin) {
@@ -2291,7 +2310,8 @@ function ensureLzma2() {
   var deck = $('deck');
   var editMode = false;
   var HOME_SLOTS = { winExplorer: 'explorer', winEditor: 'editor', winTerminal: 'terminal',
-                     winCalc: 'calc', winCompile: 'compile', winLink: 'link', winDebug: 'debug' };
+                     winCalc: 'calc', winCompile: 'compile', winLink: 'link', winDebug: 'debug',
+                     winArchive: 'archive' };
 
   function wobble(el) {
     el.classList.remove('landed');

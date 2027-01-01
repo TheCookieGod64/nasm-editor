@@ -71,7 +71,7 @@ setTimeout(async () => {
 
     // ---- deck structure ----
     check('deck exists', !!deck);
-    check('seven windows', wins.length === 7, wins.length);
+    check('eight windows', wins.length === 8, wins.length);
     check('every window has a slot', areas.every(a => !!a), JSON.stringify(areas));
     check('no two windows share a slot (no overlap)', new Set(areas).size === areas.length, JSON.stringify(areas));
     check('editor window exists', !!$('winEditor') && $('winEditor').contains($('editor')));
@@ -83,6 +83,7 @@ setTimeout(async () => {
        'runDbgBtn', 'stopDbgBtn', 'dbgReloadBtn', 'dbgBpIn', 'addBpBtn', 'dbgClearBps', 'dbgBps',
        'dbgStdin', 'dbgRegs', 'dbgCode', 'dbgStack', 'dbgOut', 'dbgMeta', 'filelist', 'inspector',
        'runNote', 'importInput', 'importBtn', 'newFileBtn', 'refreshBtn', 'fname', 'renameBtn',
+       'zipBtn', 'zstdBtn', 'unzipBtn', 'unzipInput', 'archBody', 'winArchive',
        'example', 'codebox', 'gutter', 'highlightCode', 'termin', 'runBtn', 'clearBtn'].every(id => !!$(id)));
 
     // ---- edit mode ----
@@ -137,7 +138,7 @@ setTimeout(async () => {
     check('inline transform cleared', !$('winExplorer').style.transform, $('winExplorer').style.transform);
     check('wobble animation played', $('winExplorer').classList.contains('landed') || $('winDebug').classList.contains('landed'));
     const areas2 = Array.from(deck.querySelectorAll('.win')).map(w => w.style.gridArea);
-    check('still one window per slot after the swap', new Set(areas2).size === 7, JSON.stringify(areas2));
+    check('still one window per slot after the swap', new Set(areas2).size === 8, JSON.stringify(areas2));
     check('layout was persisted', (() => { try { return JSON.parse(window.localStorage.getItem('nasm-editor:layout')).winExplorer === 'debug'; } catch (e) { return false; } })());
 
     // ---- buttons inside a title bar must not start a drag ----
