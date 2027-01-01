@@ -346,10 +346,13 @@
         <span class="exp-actions">
           <button type="button" id="newFileBtn" class="secondary exp-btn" title="New file">+ File</button>
           <button type="button" id="importBtn" class="secondary exp-btn" title="Import files from your PC (or drop them here)">⇪ Import</button>
+          <button type="button" id="zipBtn" class="secondary exp-btn" title="Download the whole workspace as a ZIP (works off a USB stick)">⇩ ZIP</button>
+          <button type="button" id="unzipBtn" class="secondary exp-btn" title="Open a ZIP / TAR / TAR.GZ / TAR.ZST into the workspace">⇧ Unzip</button>
           <button type="button" id="refreshBtn" class="secondary exp-btn" title="Refresh">⟳</button>
         </span>
       </div>
       <input type="file" id="importInput" multiple style="display:none" aria-label="Import files">
+      <input type="file" id="unzipInput" accept=".zip,.tar,.gz,.tgz,.zst,.tar.zst,.tar.gz,application/zip,application/x-tar,application/gzip,application/zstd" style="display:none" aria-label="Open an archive">
       <div class="exp-root">▾ Workspace</div>
       <ul id="filelist" class="exp-tree"></ul>
       <div id="inspector" class="inspector" style="display:none">
@@ -1088,6 +1091,51 @@
   }
   $('importBtn').addEventListener('click', function () { $('importInput').click(); });
   $('importInput').addEventListener('change', function () { importFiles(this.files); this.value = ''; });
+
+  /* ---------------- workspace archive: zip out, zip/tar/gz/zst in ---------------- */
+  function zipWorkspace() {
+    if (typeof Archive === 'undefined') { log('archive support not loaded', 'err'); return; }
+    var list = [];
+    files.forEach(function (bytes, name) { list.push({ name: name, data: bytes }); });
+    if (!list.length) { log('nothing to zip — the workspace is empty', 'err'); return; }
+    var zip = Archive.zipCreate(list);
+    if (typeof URL === 'undefined' || !URL.createObjectURL) { log('cannot download here', 'err'); return; }
+    var url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
+    var a = document.createElement('a');
+    a.href = url; a.download = 'workspace.zip';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    log('zipped ' + list.length + ' file(s) into workspace.zip (' + zip.length + ' bytes) — copy it to a USB stick.');
+  }
+  function unzipBytes(bytes, label) {
+    if (typeof Archive === 'undefined') { log('archive support not loaded', 'err'); return; }
+    var result;
+    try { result = Archive.extract(bytes); }
+    catch (e) { log('unzip failed: ' + (e && e.message ? e.message : e), 'err'); return; }
+    var added = 0, firstText = null;
+    result.files.forEach(function (f) {
+      if (!f.name || /(^|\/)\.\.(\/|$)/.test(f.name)) return;   // no path traversal
+      files.set(f.name, f.data);
+      added++;
+      if (!firstText && /\.(asm|inc|s)$/i.test(f.name)) firstText = f.name;
+    });
+    stickBottom = true;
+    renderExplorer();
+    scheduleSave();
+    log('opened ' + label + ' as ' + result.kind + ': ' + added + ' file(s) into the workspace.');
+    if (firstText) openTextFile(firstText);
+  }
+  function unzipFile(file) {
+    readFileBytes(file).then(function (bytes) { unzipBytes(bytes, file.name); })
+      .catch(function (e) { log('read failed: ' + file.name + ' (' + (e && e.message ? e.message : e) + ')', 'err'); });
+  }
+  $('zipBtn').addEventListener('click', zipWorkspace);
+  $('unzipBtn').addEventListener('click', function () { $('unzipInput').click(); });
+  $('unzipInput').addEventListener('change', function () {
+    if (this.files && this.files[0]) unzipFile(this.files[0]);
+    this.value = '';
+  });
+
   (function () {
     var card = document.querySelector('.explorer');
     if (!card) return;
@@ -1098,7 +1146,14 @@
       card.addEventListener(t, function (e) { e.preventDefault(); e.stopPropagation(); card.classList.remove('drop'); });
     });
     card.addEventListener('drop', function (e) {
-      if (e.dataTransfer && e.dataTransfer.files) importFiles(e.dataTransfer.files);
+      if (!e.dataTransfer || !e.dataTransfer.files) return;
+      var list = Array.prototype.slice.call(e.dataTransfer.files);
+      // a single archive is unpacked; anything else is imported as-is
+      if (list.length === 1 && /\.((tar\.)?(zip|tar|gz|tgz|zst)|tar\.(gz|zst))$/i.test(list[0].name)) {
+        unzipFile(list[0]);
+      } else {
+        importFiles(e.dataTransfer.files);
+      }
     });
   })();
   function showRunNote(name, isBin) {
@@ -1296,6 +1351,8 @@
 /*__TOOLCHAIN_RUNNER__*/
 
 /*__DEBUGGER__*/
+
+/*__ARCHIVE__*/
 
   /* ================= tiling deck: edit mode + drag to swap ================= */
   var deck = $('deck');

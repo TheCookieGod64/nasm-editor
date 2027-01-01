@@ -37,6 +37,7 @@ parts = {
     '/*__NASM_CORE__*/': (root / 'dev' / 'nasm-core.js').read_text(encoding='utf-8'),
     '/*__TOOLCHAIN_RUNNER__*/': (root / 'dev' / 'toolchain-runner.js').read_text(encoding='utf-8'),
     '/*__DEBUGGER__*/': (root / 'dev' / 'debugger.js').read_text(encoding='utf-8'),
+    '/*__ARCHIVE__*/': (root / 'dev' / 'archive.js').read_text(encoding='utf-8'),
 }
 raw = tpl
 for marker, content in parts.items():
