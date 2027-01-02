@@ -69,6 +69,7 @@
          '  fasm main.asm program              assemble with FASM inside the Blink x86-64 emulator',
          '  ld -o program main.o               link objects into an executable',
          '  gcc -nostdlib -o program main.o    link via the gcc driver (no libc in browser)',
+         '         (the Link button always uses ld -static -lc; here you type freely)',
          '  debug [start|step|run|stop|bp .loop|clear|reset|status]  Unicorn WASM debugger',
          '  ls | cat file | rm file | hexdump file | file file | echo ... | clear',
         ].forEach(function (l) { say(l); });

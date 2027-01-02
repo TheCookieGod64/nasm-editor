@@ -75,6 +75,8 @@
 	text-shadow: 0 0 6px rgba(255,42,122,.6); box-shadow: 0 0 10px rgba(255,42,122,.20); }
   button.secondary:hover { background: rgba(255,42,122,.18); }
   button:disabled { opacity: .35; cursor: not-allowed; box-shadow: none; }
+  .locktag { float: right; font-size: 10px; color: #69f0ae; letter-spacing: .5px; }
+  select:disabled { opacity: .85; cursor: not-allowed; color: #69f0ae; border-style: solid; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
   .autonote { font-size: 11px; color: #ff7ab0; text-transform: uppercase; letter-spacing: 1.5px;
 	text-shadow: 0 0 6px rgba(255,42,122,.5); }
@@ -506,17 +508,18 @@
 	  <span class="wintitle"><span class="step">2</span>Link binary</span>
 	</div>
 	<div class="winbody">
-	  <label for="linkdriver">Linker</label>
-	  <select id="linkdriver">
-		<option value="ld" selected>ld (static)</option>
+	  <label for="linkdriver">Linker <span class="locktag mono" title="Fixed by the wrapper">&#128274; locked</span></label>
+	  <select id="linkdriver" disabled title="The wrapper always links with ld -static and the embedded musl libc. Type a command in the terminal if you want something else.">
+		<option value="ld" selected>ld -static (musl libc)</option>
 	  </select>
 	  <label for="linkoutput">Output file</label>
 	  <input type="text" id="linkoutput" value="program" class="mono">
 	  <label for="linkinputs">Input files</label>
 	  <input type="text" id="linkinputs" value="main.o" class="mono">
 	  <label for="linkflags">FLAGS</label>
-	  <input type="text" id="linkflags" placeholder="gcc: -nostdlib -static · ld: -e _start" class="mono">
-	  <div class="cmdpreview mono" id="linkpreview">$ ld main.o -o program</div>
+	  <input type="text" id="linkflags" placeholder="e.g. -e _start" class="mono">
+	  <p class="hint">Locked to <span class="mono">ld -static</span> against the embedded <span class="mono">musl 1.2.5 libc.a</span>. Flags can't turn dynamic linking back on; only a command typed in the terminal can link differently.</p>
+	  <div class="cmdpreview mono" id="linkpreview">$ ld -static main.o -o program -lc</div>
 	  <div class="row">
 		<button id="linkBtn">Link</button>
 		<span class="autonote">auto-downloads the binary</span>
@@ -6795,6 +6798,7 @@ var MUnicorn=(()=>{var _scriptName=globalThis.document?.currentScript?.src;retur
 		 '  fasm main.asm program              assemble with FASM inside the Blink x86-64 emulator',
 		 '  ld -o program main.o               link objects into an executable',
 		 '  gcc -nostdlib -o program main.o    link via the gcc driver (no libc in browser)',
+		 '         (the Link button always uses ld -static -lc; here you type freely)',
 		 '  debug [start|step|run|stop|bp .loop|clear|reset|status]  Unicorn WASM debugger',
 		 '  ls | cat file | rm file | hexdump file | file file | echo ... | clear',
 		].forEach(function (l) { say(l); });
@@ -7588,14 +7592,34 @@ var MUnicorn=(()=>{var _scriptName=globalThis.document?.currentScript?.src;retur
 	}
   });
 
+  /* ---- locked static linking ------------------------------------------
+	 The wrapper always links with `ld -static` against the embedded musl
+	 libc. The FLAGS field is for harmless options (-e _start, -T, -m, ...);
+	 anything that could flip dynamic linking back on or produce a shared
+	 object is dropped here. The terminal is deliberately NOT locked: a
+	 command you type there goes straight to runCmd()/runWasmTool(). */
+  var ANTI_STATIC = /^(-Bdynamic|-call_shared|--call_shared|-shared|--shared|-pie|--pie|-dn|-dy)$/i;
+  var TAKES_ARG = /^(-dynamic-linker|--dynamic-linker)$/i;
+  function safeLinkFlags(raw) {
+	var toks = String(raw || '').trim().split(/\s+/).filter(Boolean);
+	var out = [], skip = false;
+	toks.forEach(function (t) {
+	  if (skip) { skip = false; return; }
+	  if (TAKES_ARG.test(t)) { skip = true; return; }
+	  if (ANTI_STATIC.test(t)) return;
+	  out.push(t);
+	});
+	return out.join(' ');
+  }
   function buildLinkCmd() {
 	var inputs = $('linkinputs').value.trim() || 'main.o';
 	var out = $('linkoutput').value.trim() || 'program';
-	var flags = $('linkflags').value.trim();
-	return 'ld -static ' + inputs + ' -o ' + out + (flags ? ' ' + flags : '');
+	var flags = safeLinkFlags($('linkflags').value);
+	// -lc resolves to /lib/libc.a, installed into ld's FS by the runner.
+	return 'ld -static ' + inputs + ' -o ' + out + ' -lc' + (flags ? ' ' + flags : '');
   }
   function refreshLinkPreview() { $('linkpreview').textContent = '$ ' + buildLinkCmd(); }
-  ['linkdriver', 'linkoutput', 'linkinputs', 'linkflags'].forEach(function (id) {
+  ['linkoutput', 'linkinputs', 'linkflags'].forEach(function (id) {
 	$(id).addEventListener('input', refreshLinkPreview);
 	$(id).addEventListener('change', refreshLinkPreview);
   });
@@ -7742,6 +7766,18 @@ var MUnicorn=(()=>{var _scriptName=globalThis.document?.currentScript?.src;retur
 /* ---------------- embedded NASM + ld WASM runner ---------------- */
 var wasmModules = { nasm: null, ld: null };
 var activeToolLines = [];
+var muslLibc = null;
+
+/* The complete musl 1.2.5 libc.a is zstd-compressed and base64-inlined by
+   dev/build.py. Decompress it once, then install it in ld's search path
+   (/lib is one of the SEARCH_DIRs compiled into ld.wasm) before every link.
+   That makes `-lc` resolve to a real C library for both the locked wrapper
+   and `ld` commands typed in the terminal. */
+async function installMusl(fs) {
+  if (!muslLibc) muslLibc = await ensureMusl();
+  ['/lib', '/usr', '/usr/lib'].forEach(function (d) { try { fs.mkdir(d); } catch (e) {} });
+  fs.writeFile('/lib/libc.a', muslLibc);
+}
 function commandArgs(line) {
   var m = String(line).trim().match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g);
   return (m || []).map(function (s) { return s.replace(/^["']|["']$/g, ''); });
@@ -7790,6 +7826,10 @@ async function runWasmTool(line, tool) {
 	  }
 	  fs.writeFile('/workspace/' + path, bytes);
 	});
+	if (tool === 'ld') {
+	  try { await installMusl(fs); }
+	  catch (e) { activeToolLines.push({ t: 'ld: musl libc unavailable: ' + (e && e.message ? e.message : String(e)), err: false }); }
+	}
 	var status = mod.callMain(args);
 	function collect(dir, prefix) {
 	  fs.readdir(dir).forEach(function (name) {
@@ -7815,7 +7855,12 @@ function gccToLd(line) {
   if (!args.some(function (a) { return a === '-e' || /^-e/.test(a); })) args = ['-e', '_start'].concat(args);
   return 'ld ' + args.join(' ');
 }
-window.NasmToolchains = { get: getWasmTool, run: runWasmTool };
+window.NasmToolchains = {
+  get: getWasmTool,
+  run: runWasmTool,
+  // read-only peek at a workspace byte array (used by the real-link tests)
+  file: function (name) { return files.get(name); }
+};
 
 
 /* ---------------- WASM debugger (Unicorn Engine x86-64) ---------------- */
@@ -13452,7 +13497,9 @@ if (typeof exports === 'object' && typeof module === 'object') {
 
 
 
-/*__MUSL_EM__*/
+/* musl libc is not glue: the zstd-compressed libc.a is in WASM_B64 and is
+   decompressed by ensureMusl() below, then installed into ld's FS by
+   installMusl() in dev/toolchain-runner.js. */
 
 /* zstd via WebAssembly: real FSE/Huffman decompression, base64-inlined next to
    nasm/ld/unicorn. Initialised once, lazily, on first use. */

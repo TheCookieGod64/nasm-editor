@@ -77,6 +77,18 @@ The editor ships **four assemblers** and a **C library**, all compiled to WebAss
 
 All linking goes through **GNU `ld -static`** — no gcc wrapper, no dynamic linking. The compile step has a dropdown to pick which assembler produced the object.
 
+## Locked static linking + the real musl libc
+
+The **Link** wrapper is deliberately not configurable: the linker `<select>` is disabled with one option (`ld -static (musl libc)`), `-static` is hardcoded into `buildLinkCmd()`, and the FLAGS field is filtered by `safeLinkFlags()` so `-Bdynamic`, `-call_shared`, `-shared`, `-pie`, `-dy` and `-dynamic-linker …` cannot turn dynamic linking back on. The generated command is always of the form:
+
+```
+$ ld -static main.o -o program -lc [safe flags]
+```
+
+`-lc` is what makes musl real rather than decorative. `dev/toolchain/musl-libc.a.zst` (musl 1.2.5, 2.5 MB `libc.a`, 1345 members) is base64-inlined by `dev/build.py`, decompressed once through the embedded zstd WASM by `ensureMusl()`, and installed by `installMusl()` in `dev/toolchain-runner.js` at `/lib/libc.a` — one of the `SEARCH_DIR`s compiled into `ld.wasm` — before *every* `ld` run. So a source with `extern printf` / `call printf` links against real musl `printf`, producing a static `EXEC` ELF with no `PT_INTERP` and no dynamic section. Objects that reference no libc symbols pull in no members, so the ordinary syscall-only examples are unchanged.
+
+`/lib/libc.a` is installed for terminal `ld` runs too, so `ld main.o -o program -lc` works there. **Only the terminal is unlocked**: a command you type goes straight through `runCmd()` → `runWasmTool()` with no rewriting, so you can link however you like if you explicitly type it. `dev/test-musl-static.js` verifies the lock, the stripped flags, and the resulting static musl binary actually running.
+
 > **albert check:** four assemblers + a libc + an x86-64 CPU emulator, all in one HTML file. no server. no CDN. no install. still compiles. still links. still debugs.
 
 ## FASM through Blink
@@ -137,6 +149,7 @@ node dev/test-zip.js       # ZIP export/import round-trip + archive comment (rea
 node dev/test-import.js    # end-to-end zip / zstd / 7z import through the built index.html
 node dev/test-blink-fasm.js # real blinkenlib.wasm + fasm.x64 end-to-end (Node; needs WebAssembly)
 node dev/test-browser-fasm.js # real Chromium: the button → blink → workspace → download (needs playwright)
+node dev/test-musl-static.js  # locked ld -static wrapper + real musl libc link (needs jsdom, nm, readelf)
 bash dev/setup-blink-fasm.sh # re-fetch the FASM tarball + Blink WASM assets (wget, tar)
 ```
 

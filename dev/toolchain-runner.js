@@ -1,6 +1,18 @@
 /* ---------------- embedded NASM + ld WASM runner ---------------- */
 var wasmModules = { nasm: null, ld: null };
 var activeToolLines = [];
+var muslLibc = null;
+
+/* The complete musl 1.2.5 libc.a is zstd-compressed and base64-inlined by
+   dev/build.py. Decompress it once, then install it in ld's search path
+   (/lib is one of the SEARCH_DIRs compiled into ld.wasm) before every link.
+   That makes `-lc` resolve to a real C library for both the locked wrapper
+   and `ld` commands typed in the terminal. */
+async function installMusl(fs) {
+  if (!muslLibc) muslLibc = await ensureMusl();
+  ['/lib', '/usr', '/usr/lib'].forEach(function (d) { try { fs.mkdir(d); } catch (e) {} });
+  fs.writeFile('/lib/libc.a', muslLibc);
+}
 function commandArgs(line) {
   var m = String(line).trim().match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g);
   return (m || []).map(function (s) { return s.replace(/^["']|["']$/g, ''); });
@@ -49,6 +61,10 @@ async function runWasmTool(line, tool) {
       }
       fs.writeFile('/workspace/' + path, bytes);
     });
+    if (tool === 'ld') {
+      try { await installMusl(fs); }
+      catch (e) { activeToolLines.push({ t: 'ld: musl libc unavailable: ' + (e && e.message ? e.message : String(e)), err: false }); }
+    }
     var status = mod.callMain(args);
     function collect(dir, prefix) {
       fs.readdir(dir).forEach(function (name) {
@@ -74,4 +90,9 @@ function gccToLd(line) {
   if (!args.some(function (a) { return a === '-e' || /^-e/.test(a); })) args = ['-e', '_start'].concat(args);
   return 'ld ' + args.join(' ');
 }
-window.NasmToolchains = { get: getWasmTool, run: runWasmTool };
+window.NasmToolchains = {
+  get: getWasmTool,
+  run: runWasmTool,
+  // read-only peek at a workspace byte array (used by the real-link tests)
+  file: function (name) { return files.get(name); }
+};

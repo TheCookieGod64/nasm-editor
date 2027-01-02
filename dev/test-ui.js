@@ -40,9 +40,10 @@ setTimeout(async () => {
     check('highlight updates on type', $('highlightCode').querySelector('.tok-com').textContent.indexOf('hi there') >= 0 && $('gutter').children.length === 2, $('gutter').children.length);
     $('editor').value = 'global _start\n'; $('editor').dispatchEvent(new window.Event('input'));
     check('cmd preview default', $('cmdpreview').textContent === '$ nasm -f elf64 main.asm -o main.o', $('cmdpreview').textContent);
-    check('link preview pretyped', $('linkpreview').textContent === '$ ld -static main.o -o program', $('linkpreview').textContent);
+    check('link preview pretyped (locked static + musl)', $('linkpreview').textContent === '$ ld -static main.o -o program -lc', $('linkpreview').textContent);
     check('flags label is FLAGS', document.querySelector('label[for="extra"]').textContent === 'FLAGS');
     check('linker select default ld', $('linkdriver').value === 'ld');
+    check('linker select is locked (not editable)', $('linkdriver').disabled === true && $('linkdriver').options.length === 1);
 
     // Restore a real example and compile with real NASM 3.02 WASM
     window.confirm = () => true;
@@ -65,7 +66,7 @@ setTimeout(async () => {
     // gcc wrapper removed — linker is always ld -static
     $('linkflags').value = '-nostdlib -static';
     $('linkflags').dispatchEvent(new window.Event('input'));
-    check('link preview with flags', $('linkpreview').textContent === '$ ld -static main.o -o program -nostdlib -static', $('linkpreview').textContent);
+    check('link preview with flags', $('linkpreview').textContent === '$ ld -static main.o -o program -lc -nostdlib -static', $('linkpreview').textContent);
     await click($('linkBtn'));
     check('ld static link ok', /OK: program/.test($('term').textContent.slice(-600)), $('term').textContent.slice(-300));
     $('linkflags').value = '';
