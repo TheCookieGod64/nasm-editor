@@ -18,6 +18,8 @@
  * default output file, no flag parsing, no path rewriting. A bare `fasm`
  * therefore just prints FASM's own usage message. `fasm` resolves to
  * /bin/fasm because that is where the guest executable lives in Blink's FS.
+ * The editor's flat file map (persisted in IndexedDB) and Blink's /workspace
+ * are the same namespace, mirrored at boot and around every command.
  */
 (function (global) {
   'use strict';
@@ -30,6 +32,14 @@
   var exitCode = null;
   var captured = '';
   var lastCommand = '';   // the exact string that was typed, stored verbatim
+  /* Serialize every mirror and every guest run: a workspace change can never
+     rewrite /workspace while Blink is in the middle of a command. */
+  var queue = Promise.resolve();
+  function enqueue(fn) {
+    var p = queue.then(fn, fn);
+    queue = p.catch(function () {});
+    return p;
+  }
 
   function b64Bytes(key) {
     var b64 = (global.WASM_B64 && global.WASM_B64[key]) || '';
@@ -156,10 +166,10 @@
     wr(m._blinkenlib_get_argv_string(), argv, 200);
   }
 
-  /* Run a literal `fasm ...` command string inside Blink.
-     files: Map<string,Uint8Array> — the editor workspace, synced into
-     Blink's cwd (/workspace) before the command runs. */
-  async function runString(cmd, files) {
+  /* Both sides are rooted at the SAME workspace: the editor's flat file map
+     (exactly what IndexedDB stores) is Blink's /workspace. Mirror it there,
+     then leave the emulator's cwd in that directory. */
+  async function syncNow(files) {
     var m = await ensure();
     var FS = m.FS;
     var before = new Map();
@@ -173,6 +183,16 @@
       FS.writeFile(ROOT + '/' + path, bytes);
       before.set(path, bytes);
     });
+    return { m: m, before: before, cwd: FS.cwd() };
+  }
+  function sync(files) { return enqueue(function () { return syncNow(files); }); }
+
+  /* Run a literal `fasm ...` command string inside Blink.
+     files: Map<string,Uint8Array> — the editor workspace, synced into
+     Blink's cwd (/workspace) before the command runs. */
+  async function runNow(cmd, files) {
+    var st = await syncNow(files);
+    var m = st.m, FS = m.FS, before = st.before;
 
     /* The WHOLE string is stored and handed to Blink verbatim. No trimming,
        no rewriting of the program name, no parsing, no checks, no defaults.
@@ -201,6 +221,9 @@
     }
     return { lines: lines, files: produced, outputs: outputs, status: status, command: lastCommand };
   }
+  function runString(cmd, files) {
+    return enqueue(function () { return runNow(cmd, files); });
+  }
 
   /* Backwards-compatible helper: build an EXPLICIT command string and run it.
      No implicit input/output — callers must supply both. */
@@ -213,6 +236,7 @@
 
   global.BlinkFasm = {
     boot: ensure,
+    sync: sync,
     runString: runString,
     assemble: assemble,
     guest: FASM_GUEST,

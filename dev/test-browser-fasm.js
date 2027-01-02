@@ -7,6 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const assert = require('assert');
+const http = require('http');
 
 let chromium;
 try { ({ chromium } = require('playwright')); }
@@ -195,6 +196,67 @@ async function save(dl, name) {
       assert(/OBJuasm\.o\d+B/.test(await page.textContent('#filelist'))));
     await check('no page errors from any assembler', () => assert.deepStrictEqual(errors, []));
     await ctx.close();
+  }
+
+  // 6. cwd synced on BOTH sides: Blink's /workspace <-> IndexedDB workspace.
+  // Served over http (Chrome blocks IndexedDB on file://), so persistence is real.
+  {
+    const body = fs.readFileSync(html);
+    const srv = http.createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(body);
+    });
+    await new Promise(r => srv.listen(0, '127.0.0.1', r));
+    const url = 'http://127.0.0.1:' + srv.address().port + '/';
+    const ctx = await browser.newContext({ acceptDownloads: true });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('dialog', d => d.accept());
+    await page.goto(url);
+    await page.waitForSelector('#fasmBtn');
+    await page.selectOption('#example', 'fasm');
+    await page.waitForTimeout(1800);
+    const dbNames = () => page.evaluate(() => new Promise((res, rej) => {
+      const r = indexedDB.open('nasm-editor', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('workspace');
+      r.onsuccess = () => {
+        const q = r.result.transaction('workspace', 'readonly').objectStore('workspace').get('current');
+        q.onsuccess = () => res(q.result ? q.result.files.map(f => f.n) : null);
+        q.onerror = () => rej(q.error);
+      };
+      r.onerror = () => rej(r.error);
+    }));
+    await check('IndexedDB holds the flat workspace root', async () =>
+      assert((await dbNames()).includes('main.asm')));
+    await check('Blink cwd is /workspace at boot', async () =>
+      assert.strictEqual(await page.evaluate(() =>
+        window.BlinkFasm.boot().then(m => m.FS.cwd())), '/workspace'));
+    await check('Blink /workspace mirrors IndexedDB at boot, before any command', async () =>
+      assert.deepStrictEqual(await page.evaluate(() =>
+        window.BlinkFasm.boot().then(m => m.FS.readdir('/workspace').filter(n => n !== '.' && n !== '..').sort())),
+        ['greet.inc', 'main.asm']));
+    const dlP = page.waitForEvent('download', { timeout: 60000 });
+    await page.fill('#termin', 'fasm main.asm program');
+    await page.press('#termin', 'Enter');
+    await dlP;
+    await page.waitForTimeout(1500);
+    await check('fasm output is synced back into IndexedDB', async () =>
+      assert((await dbNames()).includes('program')));
+    await check('fasm output is inside Blink /workspace', async () =>
+      assert(await page.evaluate(() =>
+        window.BlinkFasm.boot().then(m => m.FS.readFile('/workspace/program').length > 100))));
+    await page.reload();
+    await page.waitForSelector('#fasmBtn');
+    await page.waitForTimeout(1800);
+    await check('output survives a reload (both sides really in sync)', async () =>
+      assert(/EXEprogram233B/.test(await page.textContent('#filelist'))));
+    await check('Blink /workspace is re-mirrored from IndexedDB after reload', async () =>
+      assert(await page.evaluate(() =>
+        window.BlinkFasm.boot().then(m => m.FS.readFile('/workspace/program').length === 233))));
+    await check('no page errors on the http cwd-sync path', () => assert.deepStrictEqual(errors, []));
+    await ctx.close();
+    await new Promise(r => srv.close(r));
   }
 
   await browser.close();

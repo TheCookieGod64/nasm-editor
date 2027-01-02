@@ -6570,6 +6570,8 @@ var BlinkenlibModule = blinkenlib;
  * default output file, no flag parsing, no path rewriting. A bare `fasm`
  * therefore just prints FASM's own usage message. `fasm` resolves to
  * /bin/fasm because that is where the guest executable lives in Blink's FS.
+ * The editor's flat file map (persisted in IndexedDB) and Blink's /workspace
+ * are the same namespace, mirrored at boot and around every command.
  */
 (function (global) {
   'use strict';
@@ -6582,6 +6584,14 @@ var BlinkenlibModule = blinkenlib;
   var exitCode = null;
   var captured = '';
   var lastCommand = '';   // the exact string that was typed, stored verbatim
+  /* Serialize every mirror and every guest run: a workspace change can never
+	 rewrite /workspace while Blink is in the middle of a command. */
+  var queue = Promise.resolve();
+  function enqueue(fn) {
+	var p = queue.then(fn, fn);
+	queue = p.catch(function () {});
+	return p;
+  }
 
   function b64Bytes(key) {
 	var b64 = (global.WASM_B64 && global.WASM_B64[key]) || '';
@@ -6708,10 +6718,10 @@ var BlinkenlibModule = blinkenlib;
 	wr(m._blinkenlib_get_argv_string(), argv, 200);
   }
 
-  /* Run a literal `fasm ...` command string inside Blink.
-	 files: Map<string,Uint8Array> — the editor workspace, synced into
-	 Blink's cwd (/workspace) before the command runs. */
-  async function runString(cmd, files) {
+  /* Both sides are rooted at the SAME workspace: the editor's flat file map
+	 (exactly what IndexedDB stores) is Blink's /workspace. Mirror it there,
+	 then leave the emulator's cwd in that directory. */
+  async function syncNow(files) {
 	var m = await ensure();
 	var FS = m.FS;
 	var before = new Map();
@@ -6725,6 +6735,16 @@ var BlinkenlibModule = blinkenlib;
 	  FS.writeFile(ROOT + '/' + path, bytes);
 	  before.set(path, bytes);
 	});
+	return { m: m, before: before, cwd: FS.cwd() };
+  }
+  function sync(files) { return enqueue(function () { return syncNow(files); }); }
+
+  /* Run a literal `fasm ...` command string inside Blink.
+	 files: Map<string,Uint8Array> — the editor workspace, synced into
+	 Blink's cwd (/workspace) before the command runs. */
+  async function runNow(cmd, files) {
+	var st = await syncNow(files);
+	var m = st.m, FS = m.FS, before = st.before;
 
 	/* The WHOLE string is stored and handed to Blink verbatim. No trimming,
 	   no rewriting of the program name, no parsing, no checks, no defaults.
@@ -6753,6 +6773,9 @@ var BlinkenlibModule = blinkenlib;
 	}
 	return { lines: lines, files: produced, outputs: outputs, status: status, command: lastCommand };
   }
+  function runString(cmd, files) {
+	return enqueue(function () { return runNow(cmd, files); });
+  }
 
   /* Backwards-compatible helper: build an EXPLICIT command string and run it.
 	 No implicit input/output — callers must supply both. */
@@ -6765,6 +6788,7 @@ var BlinkenlibModule = blinkenlib;
 
   global.BlinkFasm = {
 	boot: ensure,
+	sync: sync,
 	runString: runString,
 	assemble: assemble,
 	guest: FASM_GUEST,
@@ -7088,6 +7112,10 @@ var MUnicorn=(()=>{var _scriptName=globalThis.document?.currentScript?.src;retur
   }
   function saveWorkspace() {
 	if (!booted) return;
+	// Same root on both sides: whenever the workspace is persisted, mirror it
+	// into Blink's cwd too. Queued inside BlinkFasm, so it cannot interrupt a
+	// running command. Nothing here inspects or rewrites a command string.
+	if (typeof BlinkFasm !== 'undefined') BlinkFasm.sync(files).catch(function () {});
 	var snap = serializeWorkspace();
 	openDB().then(function (db) {
 	  return new Promise(function (res, rej) {
@@ -7180,9 +7208,11 @@ var MUnicorn=(()=>{var _scriptName=globalThis.document?.currentScript?.src;retur
 	syncEditor();
 	if (/^\s*fasm(?:\s|$)/.test(line)) {
 	  // Direct string -> Blink -> terminal/Explorer/download. Deliberately
-	  // not through afterCmd(): no IndexedDB save, no generic checks.
+	  // not through afterCmd(): no generic command checks. The flat workspace
+	  // map is still persisted so /workspace and IndexedDB stay in sync.
 	  var fr = await runFasmCmd(line);
 	  fr.lines.forEach(function (l) { log(l.t, l.err ? 'err' : ''); });
+	  scheduleSave();
 	  renderExplorer();
 	  if (fr.status === 0) fr.outputs.forEach(function (name) {
 		try { if (files.has(name)) download(name); } catch (e) { /* manual ↓ works */ }
@@ -15007,6 +15037,9 @@ window.NasmMusl = { bytes: ensureMusl };
 			' (from ' + BlinkFasm.profile + '), FASM ' + BlinkFasm.version +
 			' at ' + BlinkFasm.guest + ', musl libc.a at ' + BlinkFasm.libc.join(', ') +
 			(m && m.musl ? ' (' + m.musl + ' bytes)' : ''));
+		// Same root on both sides: mirror the editor's file map into Blink's
+		// cwd right at boot, so /workspace is never an empty/unrelated dir.
+		return BlinkFasm.sync(files);
 	  }).catch(function (e) {
 		log('blink: boot failed: ' + (e && e.message ? e.message : e), 'err');
 	  });
@@ -15054,6 +15087,8 @@ window.NasmMusl = { bytes: ensureMusl };
 	  openTextFile(activeFile);
 	  log('Workspace restored: ' + files.size + ' file(s), ' + activeFile + ' open.');
 	}
+	// The restored workspace is the same root Blink uses; mirror it there.
+	if (typeof BlinkFasm !== 'undefined') return BlinkFasm.sync(files);
   }).then(function () {
 	booted = true;
 	saveWorkspace();

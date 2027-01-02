@@ -823,6 +823,10 @@
   }
   function saveWorkspace() {
     if (!booted) return;
+    // Same root on both sides: whenever the workspace is persisted, mirror it
+    // into Blink's cwd too. Queued inside BlinkFasm, so it cannot interrupt a
+    // running command. Nothing here inspects or rewrites a command string.
+    if (typeof BlinkFasm !== 'undefined') BlinkFasm.sync(files).catch(function () {});
     var snap = serializeWorkspace();
     openDB().then(function (db) {
       return new Promise(function (res, rej) {
@@ -915,9 +919,11 @@
     syncEditor();
     if (/^\s*fasm(?:\s|$)/.test(line)) {
       // Direct string -> Blink -> terminal/Explorer/download. Deliberately
-      // not through afterCmd(): no IndexedDB save, no generic checks.
+      // not through afterCmd(): no generic command checks. The flat workspace
+      // map is still persisted so /workspace and IndexedDB stay in sync.
       var fr = await runFasmCmd(line);
       fr.lines.forEach(function (l) { log(l.t, l.err ? 'err' : ''); });
+      scheduleSave();
       renderExplorer();
       if (fr.status === 0) fr.outputs.forEach(function (name) {
         try { if (files.has(name)) download(name); } catch (e) { /* manual ↓ works */ }
@@ -2980,6 +2986,9 @@ window.NasmMusl = { bytes: ensureMusl };
             ' (from ' + BlinkFasm.profile + '), FASM ' + BlinkFasm.version +
             ' at ' + BlinkFasm.guest + ', musl libc.a at ' + BlinkFasm.libc.join(', ') +
             (m && m.musl ? ' (' + m.musl + ' bytes)' : ''));
+        // Same root on both sides: mirror the editor's file map into Blink's
+        // cwd right at boot, so /workspace is never an empty/unrelated dir.
+        return BlinkFasm.sync(files);
       }).catch(function (e) {
         log('blink: boot failed: ' + (e && e.message ? e.message : e), 'err');
       });
@@ -3027,6 +3036,8 @@ window.NasmMusl = { bytes: ensureMusl };
       openTextFile(activeFile);
       log('Workspace restored: ' + files.size + ' file(s), ' + activeFile + ' open.');
     }
+    // The restored workspace is the same root Blink uses; mirror it there.
+    if (typeof BlinkFasm !== 'undefined') return BlinkFasm.sync(files);
   }).then(function () {
     booted = true;
     saveWorkspace();
