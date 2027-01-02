@@ -92,6 +92,18 @@ setTimeout(async () => {
       check('static musl binary runs and prints', out === 'hi from libc 42\n', JSON.stringify(out));
     }
 
+    // ---- step 3 (Unicorn WASM debugger) uses the same static musl link ----
+    const D = window.NasmDebugger;
+    const loaded = await D.buildFromEditor();
+    check('debugger loads the musl-linked ELF', loaded === true, $('dbgStatus').textContent);
+    check('debug.elf is in the workspace', !!T.file('debug.elf'));
+    if (loaded) {
+      await D.run();
+      const s = D.state();
+      check('debugger runs musl printf (writev)', s.out === 'hi from libc 42\n', JSON.stringify(s.out));
+      check('debugger program exited 0', s.stopped && s.exitCode === 0, JSON.stringify({ stopped: s.stopped, exitCode: s.exitCode }));
+    }
+
     // ---- the terminal is deliberately NOT locked ----
     const res = await T.run('ld -o manual.bin main.o -lc', 'ld');  // no -static typed
     check('terminal ld without -static is still allowed', !res.lines.some(l => l.err), JSON.stringify(res.lines.slice(0, 4)));

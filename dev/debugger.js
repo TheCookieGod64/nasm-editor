@@ -37,7 +37,21 @@ var dbg = (function () {
       var s = new TextDecoder().decode(b);
       if (n === 1) outBuf += s; else errBuf += s;
       ret = b.length;
-    } else if (n === 12) { // brk
+    } else if (n === 20) { // writev(fd, iov, iovcnt) — musl's stdio uses it
+      var total = 0, cnt = Math.min(a3, 1024);
+      for (var i = 0; i < cnt; i++) {
+        var iov = readMem(a2 + i * 16, 16);
+        if (iov.length < 16) break;
+        var dv = new DataView(iov.buffer, iov.byteOffset, 16);
+        var base = Number(dv.getBigUint64(0, true)), len = Number(dv.getBigUint64(8, true));
+        var b = readMem(base, Math.min(len, 1 << 20));
+        var s = new TextDecoder().decode(b);
+        if (a1 === 1) outBuf += s; else errBuf += s;
+        total += b.length;
+      }
+      ret = total;
+    } else if (n === 16) { ret = 0; } // ioctl: report success (isatty etc.), no errno/TLS path
+    else if (n === 12) { // brk
       ret = heapPtr;
       if (a1 > heapPtr) { mapPage(heapPtr, a1 - heapPtr + 4096); heapPtr = Math.ceil(a1 / 4096) * 4096; }
     } else if (n === 9) { // mmap
@@ -109,6 +123,9 @@ var dbg = (function () {
     });
     var stack = 0x7ffffff000;
     mapPage(stack, 0x10000);
+    // musl needs a %fs base even when _start bypasses __libc_start_main
+    var tls = 0x30000000; mapPage(tls, 0x10000);
+    try { uc.reg_write_i64(UC.X86_REG_FS_BASE, BigInt(tls + 0x8000)); } catch (e) {}
     uc.reg_write_i64(UC.X86_REG_RSP, BigInt(stack + 0xf000));
     uc.reg_write_i64(UC.X86_REG_RIP, BigInt(elf.entry));
     progEntry = elf.entry; lastLabels = labels || new Map(); loaded = true;
@@ -153,7 +170,10 @@ var dbg = (function () {
       return false;
     }
     var exe = 'debug.elf';
-    var r2 = await runWasmTool('ld ' + objName + ' -o ' + exe, 'ld');
+    // Same locked wrapper as the Link button: always static, with the
+    // embedded musl libc installed in ld's FS by installMusl(). That makes
+    // `extern printf` work in the debugger too.
+    var r2 = await runWasmTool('ld -static ' + objName + ' -o ' + exe + ' -lc', 'ld');
     if (hadError(r2)) { $('dbgStatus').textContent = 'Link error'; return false; }
     lastElf = files.get(exe);
     if (typeof renderExplorer === 'function') renderExplorer();
