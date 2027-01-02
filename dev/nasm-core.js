@@ -67,6 +67,8 @@
         ['Commands you can type here:',
          '  nasm -f elf64 main.asm -o main.o   assemble (formats: elf64, elf32, bin)',
          '  fasm main.asm program              assemble with FASM inside the Blink x86-64 emulator',
+         '  as main.s -o main.o                 assemble AT&T syntax with GNU AS',
+         '  uasm -elf64 -Fo main.o main.asm     assemble MASM syntax with UASM (ELF64 object)',
          '  ld -o program main.o               link objects into an executable',
          '         the embedded musl libc.a is at /lib/libc.a (link it with -lc)',
          '         (the Link button always uses ld -static -lc; here you type freely)',
@@ -75,7 +77,7 @@
         ].forEach(function (l) { say(l); });
         return { lines: lines };
       }
-      say('bash: ' + cmd + ': command not found (try: nasm, fasm, ld, debug, ls, cat, hexdump, file, rm, echo, clear, help)', true);
+      say('bash: ' + cmd + ': command not found (try: nasm, fasm, as, uasm, ld, debug, ls, cat, hexdump, file, rm, echo, clear, help)', true);
       return { lines: lines };
     } catch (e) {
       say('error: ' + (e && e.message ? e.message : String(e)), true);

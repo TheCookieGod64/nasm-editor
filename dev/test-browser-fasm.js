@@ -138,6 +138,42 @@ async function save(dl, name) {
     await ctx.close();
   }
 
+  // 5. all four assemblers really run in Chromium from file://
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const GAS = ['.globl _start', '.text', '_start:', ' mov $60, %rax', ' xor %rdi, %rdi', ' syscall', ''].join('\n');
+    const UASM = ['option casemap:none', '.code', 'public _start', '_start:',
+      ' mov rax, 60', ' xor rdi, rdi', ' syscall', 'end', ''].join('\n');
+    await page.fill('#editor', GAS);
+    await page.selectOption('#assembler', 'as');
+    await check('GNU AS preview in Chromium', async () =>
+      assert.strictEqual(await page.textContent('#cmdpreview'), '$ as main.asm -o main.o'));
+    await page.click('#compileBtn');
+    await page.waitForTimeout(2500);
+    await check('GNU AS produced an ELF object in Chromium', async () =>
+      assert(/OBJmain\.o\d+B/.test(await page.textContent('#filelist'))));
+
+    await page.fill('#editor', UASM);
+    await page.selectOption('#assembler', 'uasm');
+    await check('UASM preview has -elf64 -Fo before the input', async () =>
+      assert.strictEqual(await page.textContent('#cmdpreview'), '$ uasm -elf64 -Fo main.o main.asm'));
+    await page.click('#compileBtn');
+    await page.waitForTimeout(2500);
+    await check('UASM produced an ELF64 object in Chromium', async () =>
+      assert(/OBJmain\.o\d+B/.test(await page.textContent('#filelist'))));
+    await check('UASM output has no ANSI escapes', async () =>
+      assert(!/\x1b\[/.test(await page.textContent('#term'))));
+
+    // the terminal command itself, not just the dropdown wrapper
+    await page.fill('#termin', 'uasm -elf64 -Fo uasm.o main.asm');
+    await page.press('#termin', 'Enter');
+    await page.waitForTimeout(2500);
+    await check('uasm terminal command works in Chromium', async () =>
+      assert(/OBJuasm\.o\d+B/.test(await page.textContent('#filelist'))));
+    await check('no page errors from any assembler', () => assert.deepStrictEqual(errors, []));
+    await ctx.close();
+  }
+
   await browser.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

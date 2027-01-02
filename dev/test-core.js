@@ -41,6 +41,7 @@ check('clear flag set', r.clear === true);
 r = run('help', files);
 check('help mentions nasm, ld and debugger', r.lines.some(l => /nasm -f elf64/.test(l.t)) && r.lines.some(l => /Unicorn WASM debugger/.test(l.t)));
 check('help lists fasm + musl libc', r.lines.some(l => /fasm main.asm program/.test(l.t)) && r.lines.some(l => /musl libc.a/.test(l.t)));
+check('help lists all four assemblers', r.lines.some(l => /as main.s -o/.test(l.t)) && r.lines.some(l => /uasm -elf64/.test(l.t)) && r.lines.some(l => /nasm -f elf64/.test(l.t)));
 r = run('frobnicate', files);
 check('unknown command errors', r.lines[0].err && /command not found/.test(r.lines[0].t));
 r = run('gcc -nostdlib -o program main.o', files);

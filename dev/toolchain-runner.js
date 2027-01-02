@@ -1,4 +1,8 @@
-/* ---------------- embedded NASM + ld WASM runner ---------------- */
+/* ---------------- embedded assembler + ld WASM runner ---------------- */
+/* Every assembler lives in WASM_B64 as base64 and runs in an Emscripten
+   virtual filesystem. The same sync → run → collect loop is used by NASM,
+   GNU ld, GNU AS and UASM; FASM has its own Blink-based loop in
+   dev/blink-fasm.js. */
 var wasmModules = { nasm: null, ld: null };
 var activeToolLines = [];
 var muslLibc = null;
@@ -22,6 +26,8 @@ function b64ToBytes(b64) {
   for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
+function capture(t) { activeToolLines.push({ t: String(t), err: false }); }
+
 async function getWasmTool(tool) {
   if (!wasmModules[tool]) wasmModules[tool] = await WebAssembly.compile(b64ToBytes(WASM_B64[tool + '.wasm']));
   var factory = tool === 'nasm' ? createNasmModule : createLdModule;
@@ -29,16 +35,23 @@ async function getWasmTool(tool) {
   return await factory({
     programName: tool,
     wasmBinary: wasmModules[tool],
-    print: function (t) { activeToolLines.push({ t: String(t), err: false }); },
-    printErr: function (t) { activeToolLines.push({ t: String(t), err: false }); }
+    print: capture,
+    printErr: capture
   });
 }
-async function runWasmTool(line, tool) {
-  var args = commandArgs(line).slice(1);
+
+/* GNU AS and UASM are separate Emscripten modules (dev/toolchain/*-em.js),
+   instantiated lazily by ensureAs()/ensureUasm() in dev/template.html.
+   Both glues call main() at boot unless noInitialRun is set, which used to
+   kill the runtime before anyone could actually use them. */
+async function getExtraTool(tool) {
   activeToolLines = [];
+  return await (tool === 'as' ? ensureAs() : ensureUasm());
+}
+
+async function runWithModule(args, tool, mod) {
   var lines = [];
   try {
-    var mod = await getWasmTool(tool);
     var fs = mod.FS;
     try { fs.mkdir('/workspace'); } catch (e) {}
     try { fs.chdir('/workspace'); } catch (e) {}
@@ -83,9 +96,23 @@ async function runWasmTool(line, tool) {
   } catch (e) { lines = [{ t: tool + ': ' + (e && e.message ? e.message : String(e)), err: true }]; }
   return { lines: lines };
 }
+
+async function runWasmTool(line, tool) {
+  activeToolLines = [];
+  try { return await runWithModule(commandArgs(line).slice(1), tool, await getWasmTool(tool)); }
+  catch (e) { return { lines: [{ t: tool + ': ' + (e && e.message ? e.message : String(e)), err: true }] }; }
+}
+/* GNU AS (`as`) and UASM (`uasm`) — all four assemblers are real commands. */
+async function runExtraAssembler(line, tool) {
+  activeToolLines = [];
+  try { return await runWithModule(commandArgs(line).slice(1), tool, await getExtraTool(tool)); }
+  catch (e) { return { lines: [{ t: tool + ': ' + (e && e.message ? e.message : String(e)), err: true }] }; }
+}
+
 window.NasmToolchains = {
   get: getWasmTool,
   run: runWasmTool,
+  runExtra: runExtraAssembler,
   // read-only peek at a workspace byte array (used by the real-link tests)
   file: function (name) { return files.get(name); }
 };

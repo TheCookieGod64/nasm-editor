@@ -71,9 +71,20 @@ The editor ships **four assemblers** and a **C library**, all compiled to WebAss
 | **NASM 3.02** | Intel, `%macro` / `%%` locals / `%include` | `dev/toolchain/nasm.{js,wasm}` |
 | **GNU AS 2.42** (gas) | AT&T, `.section` / `.globl` / `.byte` | `dev/toolchain/as.{js,wasm}` |
 | **UASM 2.63** | MASM-compatible, AVX-512, OOP macros | `dev/toolchain/uasm.{js,wasm}` |
+| **Blink (jart/blink) WASM + fasm.x64 1.73.35** | FASM Intel, `format`/`include`/macros in-source | `dev/toolchain/blinkenlib.{js,wasm}`, `dev/toolchain/fasm.x64` |
 | **musl 1.2.5** | C library (2.5 MB archive, zstd-compressed) | `dev/toolchain/musl-libc.a.zst` |
 
-| **Blink (jart/blink) WASM + fasm.x64 1.73.35** | FASM Intel, `format`/`include`/macros in-source | `dev/toolchain/blinkenlib.{js,wasm}`, `dev/toolchain/fasm.x64` |
+Every assembler is a **real command in the terminal** as well as a dropdown option (no rewriting, no shims):
+
+```
+nasm -f elf64 main.asm -o main.o
+as main.s -o main.o                 # GNU AS, AT&T syntax
+uasm -elf64 -Fo main.o main.asm    # UASM, MASM syntax; -elf64 is needed for GNU ld
+fasm main.asm program              # FASM inside the Blink emulator
+ld -static -o program main.o -lc   # GNU ld + embedded musl libc
+```
+
+The dropdown generates the same commands: UASM gets `-elf64` and `-Fo <output>` **before** the source (UASM defaults to OMF, which `ld` cannot link; `/Fo` is a Windows-only option), GNU AS gets `-o <output>`. `dev/toolchain-runner.js` runs NASM/ld/GNU AS/UASM through one shared sync → `callMain` → collect loop over each module's Emscripten filesystem; GNU AS and UASM need a **fresh instance per command** because their `main()` exits the runtime, so the glue is instantiated with `noInitialRun: true` each time.
 
 All linking goes through **GNU `ld -static`** — no gcc, no driver shim, no dynamic linking. The compile step has a dropdown to pick which assembler produced the object.
 
@@ -87,7 +98,7 @@ $ ld -static main.o -o program -lc [safe flags]
 
 `-lc` is what makes musl real rather than decorative. `dev/toolchain/musl-libc.a.zst` (musl 1.2.5, 2.5 MB `libc.a`, 1345 members) is base64-inlined by `dev/build.py`, decompressed once through the embedded zstd WASM by `ensureMusl()`, and installed by `installMusl()` in `dev/toolchain-runner.js` at `/lib/libc.a` — one of the `SEARCH_DIR`s compiled into `ld.wasm` — before *every* `ld` run. So a source with `extern printf` / `call printf` links against real musl `printf`, producing a static `EXEC` ELF with no `PT_INTERP` and no dynamic section. Objects that reference no libc symbols pull in no members, so the ordinary syscall-only examples are unchanged.
 
-`/lib/libc.a` is installed for terminal `ld` runs too, so `ld main.o -o program -lc` works there. **Only the terminal is unlocked**: a command you type goes straight through `runCmd()` → `runWasmTool()` with no rewriting, so you can link however you like if you explicitly type it. There is no `gcc` command and no `gccToLd` compatibility shim — typing `gcc` gives `command not found`. If you want something beyond `nasm` / `fasm` / `ld`, write it yourself. `dev/test-musl-static.js` verifies the lock, the stripped flags, and the resulting static musl binary actually running.
+`/lib/libc.a` is installed for terminal `ld` runs too, so `ld main.o -o program -lc` works there. **Only the terminal is unlocked**: a command you type goes straight through `runCmd()` → `runWasmTool()` with no rewriting, so you can link however you like if you explicitly type it. There is no `gcc` command and no `gccToLd` compatibility shim — typing `gcc` gives `command not found`. If you want something beyond `nasm` / `as` / `uasm` / `fasm` / `ld`, write it yourself. `dev/test-musl-static.js` verifies the lock, the stripped flags, and the resulting static musl binary actually running.
 
 So yes, `extern printf` works in NASM. Paste this, press **Compile with NASM**, then **Link** (or **Load & Debug** in step 3):
 
@@ -170,6 +181,7 @@ node dev/test-import.js    # end-to-end zip / zstd / 7z import through the built
 node dev/test-blink-fasm.js # real blinkenlib.wasm + fasm.x64 end-to-end (Node; needs WebAssembly)
 node dev/test-browser-fasm.js # real Chromium: the button → blink → workspace → download (needs playwright)
 node dev/test-musl-static.js  # locked ld -static wrapper + real musl libc link (needs jsdom, nm, readelf)
+node dev/test-all-assemblers.js # all four assemblers as commands + dropdown, linked with ld (needs jsdom)
 bash dev/setup-blink-fasm.sh # re-fetch the FASM tarball + Blink WASM assets (wget, tar)
 ```
 

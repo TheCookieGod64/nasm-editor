@@ -933,6 +933,9 @@
       // No gcc, no driver shim, no rewriting: what you type is what ld gets.
       return afterCmd(line, await runWasmTool(line, tool[1]));
     }
+    // GNU AS + UASM: their own WASM modules, same virtual filesystem loop.
+    var extra = /^\s*(as|uasm)(?:\s|$)/.exec(line);
+    if (extra) return afterCmd(line, await runExtraAssembler(line, extra[1]));
     return afterCmd(line, core.execCommand(line, { files: files }));
   }
   function afterCmd(line, res) {
@@ -1319,7 +1322,10 @@
     } else if (asm === 'as') {
       return 'as ' + inp + ' -o ' + out + (extra ? ' ' + extra : '');
     } else if (asm === 'uasm') {
-      return 'uasm ' + inp + ' /Fo' + out + (extra ? ' ' + extra : '');
+      // UASM defaults to OMF, which GNU ld cannot link. -elf64 gives a real
+      // ELF64 object; -Fo must come BEFORE the source file (/Fo is a Windows
+      // option on Linux, so it would be treated as an input file).
+      return 'uasm -elf64 -Fo ' + out + ' ' + inp + (extra ? ' ' + extra : '');
     }
     return 'nasm -f ' + fmt + ' ' + inp + ' -o ' + out + (extra ? ' ' + extra : '');
   }
@@ -1618,28 +1624,39 @@ function ensureLzma2() {
 /* Both compiled by us from source (binutils gas, Terraspace UASM) and
    base64-inlined next to nasm/ld/zstd. Each one runs once, lazily, and
    writes its ELF object into its own in-browser filesystem. */
-var asReady = null;
-function ensureAs() {
-  if (asReady) return asReady;
-  if (typeof AsModule !== 'function') {
-    return Promise.reject(new Error('gnu as wasm glue not loaded'));
+/* Both glues compile their .wasm once and instantiate a *fresh* Emscripten
+   module per command. Reusing an instance is fatal: their main() exits the
+   runtime, so a second callMain() asserts or reads out of bounds.
+   noInitialRun is essential — otherwise the glue runs main() at boot. */
+var asWasm = null, uasmWasm = null;
+async function ensureAs() {
+  if (typeof AsModule !== 'function') return Promise.reject(new Error('gnu as wasm glue not loaded'));
+  if (!asWasm) {
+    var b64 = (typeof WASM_B64 !== 'undefined' && WASM_B64['as.wasm']) || '';
+    // bytes, not a WebAssembly.Module: the *-em.js glues call
+    // WebAssembly.instantiate(binary, imports) and expect {module, instance}.
+    asWasm = Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); });
   }
-  var b64 = (typeof WASM_B64 !== 'undefined' && WASM_B64['as.wasm']) || '';
-  var bin = Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); });
-  asReady = AsModule({ wasmBinary: bin });
-  return asReady;
+  return await AsModule({
+    wasmBinary: asWasm, programName: 'as', noInitialRun: true,
+    print: function (t) { activeToolLines.push({ t: String(t), err: false }); },
+    printErr: function (t) { activeToolLines.push({ t: String(t), err: false }); }
+  });
 }
-
-var uasmReady = null;
-function ensureUasm() {
-  if (uasmReady) return uasmReady;
-  if (typeof UasmModule !== 'function') {
-    return Promise.reject(new Error('uasm wasm glue not loaded'));
+async function ensureUasm() {
+  if (typeof UasmModule !== 'function') return Promise.reject(new Error('uasm wasm glue not loaded'));
+  if (!uasmWasm) {
+    var b64 = (typeof WASM_B64 !== 'undefined' && WASM_B64['uasm.wasm']) || '';
+    uasmWasm = Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); });
   }
-  var b64 = (typeof WASM_B64 !== 'undefined' && WASM_B64['uasm.wasm']) || '';
-  var bin = Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); });
-  uasmReady = UasmModule({ wasmBinary: bin });
-  return uasmReady;
+  function uasmLine(t) {
+    // UASM colourises its banner/diagnostics; keep the terminal plain text.
+    activeToolLines.push({ t: String(t).replace(/\x1b\[[0-9;]*m/g, ''), err: false });
+  }
+  return await UasmModule({
+    wasmBinary: uasmWasm, programName: 'uasm', noInitialRun: true,
+    print: uasmLine, printErr: uasmLine
+  });
 }
 
 /* ---------------- musl: the whole libc, embedded ---------------- */
