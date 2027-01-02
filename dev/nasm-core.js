@@ -71,6 +71,7 @@
          '  uasm -elf64 -Fo main.o main.asm     assemble MASM syntax with UASM (ELF64 object)',
          '  ld -o program main.o               link objects into an executable',
          '         the embedded musl libc.a is at /lib/libc.a (link it with -lc)',
+         '         (fasm commands go verbatim to Blink, cwd /workspace; libc.a at /lib/libc.a)',
          '         (the Link button always uses ld -static -lc; here you type freely)',
          '  debug [start|step|run|stop|bp .loop|clear|reset|status]  Unicorn WASM debugger',
          '  ls | cat file | rm file | hexdump file | file file | echo ... | clear',

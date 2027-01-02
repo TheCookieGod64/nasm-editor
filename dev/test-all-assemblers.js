@@ -6,6 +6,8 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
+const os = require('os');
+const { execFileSync } = require('child_process');
 const { JSDOM } = require('jsdom');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
@@ -21,6 +23,12 @@ const GAS_SRC = [
   ' mov $1, %rax', ' mov $1, %rdi', ' mov $msg, %rsi', ' mov $6, %rdx', ' syscall',
   ' mov $60, %rax', ' xor %rdi, %rdi', ' syscall',
   '.section .rodata', 'msg: .ascii "gas!\\n"', ''
+].join('\n');
+const FASM_OBJ_SRC = [
+  'format ELF64', 'extrn printf', 'public _start', "section '.text' executable", '_start:',
+  ' mov rdi, msg', ' mov esi, 42', ' xor eax, eax', ' call printf',
+  ' mov eax, 60', ' xor rdi, rdi', ' syscall',
+  "section '.data' writeable", "msg db 'hi from fasm+libc %d', 10, 0", ''
 ].join('\n');
 const UASM_SRC = [
   'option casemap:none', '.code', 'public _start', '_start:',
@@ -107,6 +115,23 @@ setTimeout(async () => {
       const out = 'linked-' + obj.replace('.o', '');
       await term('ld -static -o ' + out + ' ' + obj + ' -lc', out);
       check('ld -static -lc links ' + obj, isElf(T.file(out)) && T.file(out)[4] === 2, termTail());
+    }
+
+    // ---- FASM + musl: FASM's ELF64 object links against real musl printf ----
+    setEditor(FASM_OBJ_SRC);
+    await term('fasm main.asm fasmobj.o', 'fasmobj.o');
+    check('FASM produces an ELF64 object with extrn printf', isElf(T.file('fasmobj.o')), termTail());
+    await term('ld -static -o fasmprog fasmobj.o -lc', 'fasmprog');
+    check('ld -static -lc links the FASM object with musl', isElf(T.file('fasmprog')), termTail());
+    if (T.file('fasmprog')) {
+      const d = fs.mkdtempSync(path.join(os.tmpdir(), 'nasm-editor-fasm-musl-'));
+      const bin = path.join(d, 'fasmprog');
+      fs.writeFileSync(bin, Buffer.from(T.file('fasmprog')));
+      fs.chmodSync(bin, 0o755);
+      check('musl printf is linked into the FASM program',
+        /\bT printf\b/.test(execFileSync('nm', [bin], { encoding: 'utf8' })));
+      check('FASM + musl program runs natively',
+        execFileSync(bin, { encoding: 'utf8' }) === 'hi from fasm+libc 42\n');
     }
 
     console.log('\n' + pass + ' passed, ' + fail + ' failed');

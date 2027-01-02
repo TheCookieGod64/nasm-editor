@@ -881,32 +881,18 @@
     scrollTerm();
   }
   /* ---- FASM via the Blink x86-64-linux emulator -------------------------
-     `fasm <input> [output] [flags]` boots Blink (with fasm.x64 installed in
-     its virtual FS), syncs the workspace in, assembles under the emulated
-     x86-64 CPU and syncs every produced file back into the Explorer. */
-  function parseFasmArgs(line) {
-    var toks = commandArgs(line).slice(1);
-    var pos = [], flags = [], pending = null;
-    toks.forEach(function (t) {
-      if (pending) { flags.push(pending + ' ' + t); pending = null; return; }
-      if (/^-[mpsd]$/.test(t)) { pending = t; return; }
-      if (/^-/.test(t)) { flags.push(t); return; }
-      pos.push(t);
-    });
-    return { input: pos[0] || 'main.asm', output: pos[1] || 'program', flags: flags.join(' ') };
-  }
+     Blink boots with the website and stays up for the whole session; its
+     /root/.bash_profile puts it in /workspace and musl libc.a is installed
+     in /lib. A `fasm ...` command is handed to Blink as a LITERAL STRING —
+     no default input, no default output, no flag parsing, no rewriting. */
   async function runFasmCmd(line) {
-    if (typeof BlinkFasm === 'undefined') {
-      return { lines: [{ t: 'blink: emulator not embedded in this page', err: true }] };
-    }
-    var p = parseFasmArgs(line);
-    log('blink: booting x86-64 emulator with FASM ' + BlinkFasm.version +
-        ' installed at ' + BlinkFasm.guest, 'cmd');
     var res;
     try {
-      res = await BlinkFasm.assemble({ files: files, input: p.input, output: p.output, flags: p.flags });
+      // The entire typed string goes to Blink as-is. Nothing is checked,
+      // parsed, defaulted or rewritten here.
+      res = await BlinkFasm.runString(line, files);
     } catch (e) {
-      return { lines: [{ t: 'blink: ' + (e && e.message ? e.message : String(e)), err: true }] };
+      return { lines: [{ t: 'blink: ' + (e && e.message ? e.message : String(e)), err: true }], outputs: [] };
     }
     res.files.forEach(function (bytes, name) {
       var old = files.get(name);
@@ -915,18 +901,29 @@
       }
     });
     var lines = res.lines.slice();
-    lines.unshift({ t: '$ ' + res.command, err: false });
-    if (!res.status && files.has(res.output)) {
-      lines.push({ t: 'blink: ' + res.output + ' (' + files.get(res.output).length +
-                       ' bytes) in the workspace', err: false });
+    if (!res.status && res.outputs.length) {
+      res.outputs.forEach(function (name) {
+        lines.push({ t: 'blink: ' + name + ' (' + files.get(name).length +
+                         ' bytes) in the workspace', err: false });
+      });
     }
-    return { lines: lines, blink: true, output: res.output, status: res.status };
+    return { lines: lines, blink: true, outputs: res.outputs, status: res.status };
   }
   async function runCmd(line) {
     if (!line.trim()) return { lines: [] };
     log('$ ' + line, 'cmd');
     syncEditor();
-    if (/^\s*fasm(?:\s|$)/.test(line)) return afterCmd(line, await runFasmCmd(line));
+    if (/^\s*fasm(?:\s|$)/.test(line)) {
+      // Direct string -> Blink -> terminal/Explorer/download. Deliberately
+      // not through afterCmd(): no IndexedDB save, no generic checks.
+      var fr = await runFasmCmd(line);
+      fr.lines.forEach(function (l) { log(l.t, l.err ? 'err' : ''); });
+      renderExplorer();
+      if (fr.status === 0) fr.outputs.forEach(function (name) {
+        try { if (files.has(name)) download(name); } catch (e) { /* manual ↓ works */ }
+      });
+      return fr;
+    }
     if (/^\s*debug(?:\s|$)/.test(line)) return afterCmd(line, await dbg.command(line));
     var tool = /^\s*(nasm|ld)(?:\s|$)/.exec(line);
     if (tool) {
@@ -944,9 +941,6 @@
     scheduleSave();
     renderExplorer();
     if (!hadError(res) && !res.clear) {
-      if (res.blink && res.status === 0 && res.output && files.has(res.output)) {
-        try { download(res.output); } catch (e) { /* manual ↓ button still works */ }
-      }
       var toks = line.trim().split(/\s+/);
       try {
         if (toks[0] === 'ld') {
@@ -1686,6 +1680,9 @@ function ensureMusl() {
   });
   return muslReady;
 }
+/* Blink (dev/blink-fasm.js) is a standalone <script> before this IIFE, so it
+   needs a global handle to install the same libc.a in its own guest FS. */
+window.NasmMusl = { bytes: ensureMusl };
 
 /* ---------------- workspace archive: zip / tar / gzip / zstd, no dependencies ---------------- */
 /* A small, hand-written archive toolkit. It can pack the workspace into a ZIP
@@ -2972,6 +2969,22 @@ function ensureMusl() {
   syncEditor();
   selectedFile = activeFile;
   renderExplorer();
+
+  // Blink boots with the website and stays alive in the background for the
+  // whole session. /root/.bash_profile puts it in /workspace; musl libc.a and
+  // fasm.x64 are installed in its virtual FS before any command is typed.
+  if (typeof BlinkFasm !== 'undefined') {
+    setTimeout(function () {
+      BlinkFasm.boot().then(function (m) {
+        log('blink: x86-64 emulator active in the background — cwd ' + BlinkFasm.root +
+            ' (from ' + BlinkFasm.profile + '), FASM ' + BlinkFasm.version +
+            ' at ' + BlinkFasm.guest + ', musl libc.a at ' + BlinkFasm.libc.join(', ') +
+            (m && m.musl ? ' (' + m.musl + ' bytes)' : ''));
+      }).catch(function (e) {
+        log('blink: boot failed: ' + (e && e.message ? e.message : e), 'err');
+      });
+    }, 0);
+  }
 
   // restore the tiling layout, edit mode, calculator state and any crash dump
   restoreLayout();

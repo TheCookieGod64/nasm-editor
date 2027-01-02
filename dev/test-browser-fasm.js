@@ -63,12 +63,20 @@ async function save(dl, name) {
       assert.strictEqual(bytes[4], 2);
     });
     const term = await page.textContent('#term');
-    await check('terminal shows blink boot + real FASM output', () => {
-      assert(/blink: booting x86-64 emulator with FASM 1\.73\.35/.test(term));
-      assert(/\$ \/bin\/fasm \/workspace\/main\.asm \/workspace\/program/.test(term));
+    await check('terminal shows the booted emulator + real FASM output', () => {
+      assert(/blink: x86-64 emulator active in the background/.test(term));
+      assert(/cwd \/workspace \(from \/root\/\.bash_profile\)/.test(term));
+      assert(/musl libc\.a at \/lib\/libc\.a/.test(term));
+      assert(/\$ fasm main\.asm program/.test(term));
       assert(/flat assembler  version 1\.73\.35/.test(term));
       assert(/\d+ passes, \d+ bytes/.test(term));
     });
+    await check('musl libc.a is inside the running Blink emulator', async () =>
+      assert.strictEqual(await page.evaluate(() =>
+        window.BlinkFasm.boot().then(m => m.FS.readFile('/lib/libc.a').length)), 2544450));
+    await check('Blink cwd comes from ~/.bash_profile', async () =>
+      assert.strictEqual(await page.evaluate(() =>
+        window.BlinkFasm.boot().then(m => m.FS.cwd())), '/workspace'));
     await check('output landed in the Explorer as an EXE', async () =>
       assert(/EXEprogram\d+B/.test(await page.textContent('#filelist'))));
     await check('included file was visible inside blink', async () =>
@@ -92,6 +100,21 @@ async function save(dl, name) {
       assert.strictEqual(bytes.subarray(0, 4).toString('hex'), '7f454c46'));
     await check('FASM -m flag reaches fasm.x64 inside blink', async () =>
       assert(/32768 kilobytes memory/.test(await page.textContent('#term'))));
+    await check('no page errors', () => assert.deepStrictEqual(errors, []));
+    await ctx.close();
+  }
+
+  // 2b. a bare `fasm` is passed as a literal string: no invented main.asm
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.fill('#termin', 'fasm');
+    await page.press('#termin', 'Enter');
+    await page.waitForTimeout(1800);
+    const term = await page.textContent('#term');
+    await check('bare fasm prints FASM usage, not an assembly attempt', () =>
+      assert(/usage: fasm <source> \[output\]/.test(term)) && assert(!/main\.asm \[1\]/.test(term)));
+    await check('bare fasm creates no output file', async () =>
+      assert(!/EXEprogram|OBJ|BIN/.test(await page.textContent('#filelist'))));
     await check('no page errors', () => assert.deepStrictEqual(errors, []));
     await ctx.close();
   }

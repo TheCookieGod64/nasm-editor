@@ -124,24 +124,31 @@ There is no gcc and no `crt` wrapper, so `_start` is the real entry point: keep 
 
 ## FASM through Blink
 
-FASM is the odd one out: rather than recompiling it to WASM, the editor boots **Blink** — Justine Tunney's tiny x86-64-linux user-mode emulator (<https://github.com/jart/blink>) compiled to WebAssembly as a C library — with the **official `fasm.x64`** static ELF installed in Blink's virtual filesystem at `/bin/fasm`. Blink interprets the real, unmodified x86-64 binary on an emulated CPU inside the tab. No server, no `fetch()`, no network: `blinkenlib.wasm` and `fasm.x64` are base64-inlined by `dev/build.py` next to nasm/ld/unicorn.
+FASM is the odd one out: rather than recompiling it to WASM, the editor boots **Blink** — Justine Tunney's tiny x86-64-linux user-mode emulator (<https://github.com/jart/blink>) compiled to WebAssembly as a C library — with the **official `fasm.x64`** static ELF installed in Blink's virtual filesystem at `/bin/fasm`. Blink interprets the real, unmodified x86-64 binary on an emulated CPU inside the tab. No server, no `fetch()`, no network: `blinkenlib.wasm` and `fasm.x64` are base64-inlined by `dev/build.py`.
 
-The button does exactly one thing:
+**Blink boots when the website starts** and stays alive in the background for the whole session (one instance). Its cwd is `/workspace`, declared in the guest's `/root/.bash_profile` (`cd /workspace`) and applied at boot. The **musl 1.2.5 `libc.a` is installed inside Blink** at `/lib/libc.a` and `/usr/lib/libc.a` at boot (the same decompressed bytes ld uses), so the emulator's filesystem has a real C library available. Boot also installs `/bin/fasm` (chmod 0777).
 
-1. **Assemble with FASM** → Blink boots lazily with FASM already installed (`/bin/fasm`, chmod 0777).
-2. Every workspace file is synced into Blink's `/workspace` (so `include 'greet.inc'`, macros and multi-file projects work).
-3. `/bin/fasm /workspace/main.asm /workspace/program` runs under the emulated x86-64 CPU; stdout/stderr and the exit status go to the terminal.
-4. Every file Blink produced is copied back into the Explorer and saved to IndexedDB as usual.
-5. The assembled binary **auto-downloads** to your machine. Select *Example: FASM hello (Blink)* and press the button: you get a 233-byte static x86-64 ELF that prints `Hello from FASM on Blink!`.
-
-The same path is reachable from the **Assembler** dropdown (`FASM (via Blink emulator)`) and from the terminal:
+**Command handling is deliberately dumb.** If the first thing you type is `fasm`, the *whole typed string is stored and handed to Blink verbatim*: no trimming, no rewriting, no parsing, no validation, no default input file, no default output file, no flag handling. `/bin/fasm` is only the guest executable Blink loads (its `progname`); the command-line string itself is untouched, and `/workspace` is the cwd so relative names resolve. A bare `fasm` therefore prints FASM's own usage instead of trying to assemble some assumed `main.asm`:
 
 ```
-fasm main.asm program            # input, output
-fasm main.asm program -m 32768   # FASM flags (-m, -p, -d NAME=V, -s file) pass straight through
+$ fasm
+flat assembler  version 1.73.35
+usage: fasm <source> [output]
 ```
 
-FASM chooses its output format with the `format` directive in the source (`format ELF64 executable 3`, `format binary`, …), so the *Format* dropdown is disabled for it and the default output is `program`, not `main.o`. `dev/blink-fasm.js` holds the whole boot/sync/run/collect loop; `dev/setup-blink-fasm.sh` reproduces fetching the assets:
+Anything you type works as a string, in any order FASM accepts:
+
+```
+fasm main.asm program
+fasm -m 32768 main.asm other.bin
+fasm main.asm program -d NAME=1 -s symbols.txt
+```
+
+Before each command the editor's files are synced into Blink's `/workspace` (so `include 'greet.inc'`, macros and multi-file projects work). After it, the files Blink produced are detected and copied into the Explorer, and **auto-downloaded**. This path does not go through `afterCmd()`: no IndexedDB save, no generic command checks. The **Assemble with FASM** button and the `FASM (via Blink emulator)` dropdown option simply build an explicit string like `fasm main.asm program` and hand it to the same path.
+
+**Does FASM work with musl?** Yes. FASM itself is an assembler (it does not link libc), but it can emit an ELF64 object with `extrn printf`; `ld -static -o program fasmobj.o -lc` then links that object against real musl `printf`. `dev/test-all-assemblers.js` proves it: the linked static ELF contains `T printf`, has no dynamic section, and runs natively printing `hi from fasm+libc 42`. musl `libc.a` is also physically present inside Blink's own FS at `/lib/libc.a`.
+
+FASM chooses its output format with the `format` directive in the source (`format ELF64 executable 3`, `format ELF64`, `format binary`, …), so the *Format* dropdown is disabled for it and the button's default output is `program`, not `main.o`. `dev/blink-fasm.js` holds the boot/sync/run/collect loop; `dev/setup-blink-fasm.sh` reproduces fetching the assets:
 
 ```sh
 wget https://flatassembler.net/fasm-1.73.35.tgz
