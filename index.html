@@ -589,7 +589,7 @@
 		  <li>Step through real x86-64 machine code with an embedded <b>Unicorn WASM CPU debugger</b> — single-step, breakpoints, registers, stack and syscalls, all offline.</li>
 		  <li>Offline. Airplane mode. School PC from 2009. Still compiles. Still links. Still downloads. Still debugs.</li>
 		  <li>Your code never leaves your browser. Privacy: absolute. Server load: zero. Albert's datacenter: deeply jealous.</li>
-		  <li>Neon syntax highlighting, line numbers that actually line up, and a real terminal where you type real <span class="mono">nasm</span>/<span class="mono">ld</span>/<span class="mono">gcc</span>/<span class="mono">debug</span> commands like a grown-up.</li>
+		  <li>Neon syntax highlighting, line numbers that actually line up, and a real terminal where you type real <span class="mono">nasm</span>/<span class="mono">fasm</span>/<span class="mono">ld</span>/<span class="mono">debug</span> commands like a grown-up.</li>
 		  <li>A few megabytes of pure neon truth — assembler, linker and a real CPU debugger in a single file — while Albert is still waiting for his server to wake up.</li>
 		</ul>
 	  </div>
@@ -599,7 +599,7 @@
 </div>
 
 <footer>
-  <p><b>Running your program:</b> download it from the Explorer (↓), then on Linux: <code>chmod +x program &amp;&amp; ./program</code> (elf32 needs 32-bit support enabled on the system). The <code>.o</code> and <code>bin</code> files are standard formats — you can also link/run them with the real <code>nasm</code>/<code>ld</code>/<code>gcc</code> on your own machine.</p>
+  <p><b>Running your program:</b> download it from the Explorer (↓), then on Linux: <code>chmod +x program &amp;&amp; ./program</code> (elf32 needs 32-bit support enabled on the system). The <code>.o</code> and <code>bin</code> files are standard formats — you can also link/run them with the real <code>nasm</code>/<code>ld</code> on your own machine.</p>
   <p><b>License &amp; upstream:</b> Copyright © 2026 TheCookieGod64 — <a href="LICENSE">GPL-2.0-only</a>; source in <code>dev/</code>. Upstream: <a href="https://www.nasm.us/">NASM</a> (BSD-2-Clause, <a href="LICENSE-NASM">LICENSE-NASM</a>), <a href="https://sourceware.org/binutils/">GNU ld</a> (GPL-3.0-or-later, <a href="LICENSE-LD">LICENSE-LD</a>), <a href="https://github.com/unicorn-engine/unicorn">Unicorn Engine</a> (GPL-2.0-only, <a href="LICENSE-UNICORN">LICENSE-UNICORN</a>), <a href="https://github.com/jart/blink">Blink</a> (ISC, <a href="LICENSE-BLINK">LICENSE-BLINK</a>), <a href="https://flatassembler.net/">flat assembler 1.73.35</a> (<a href="LICENSE-FASM">LICENSE-FASM</a>). No releases — <code>index.html</code> is the site.</p>
 </footer>
 
@@ -6797,14 +6797,14 @@ var MUnicorn=(()=>{var _scriptName=globalThis.document?.currentScript?.src;retur
 		 '  nasm -f elf64 main.asm -o main.o   assemble (formats: elf64, elf32, bin)',
 		 '  fasm main.asm program              assemble with FASM inside the Blink x86-64 emulator',
 		 '  ld -o program main.o               link objects into an executable',
-		 '  gcc -nostdlib -o program main.o    link via the gcc driver (no libc in browser)',
+		 '         the embedded musl libc.a is at /lib/libc.a (link it with -lc)',
 		 '         (the Link button always uses ld -static -lc; here you type freely)',
 		 '  debug [start|step|run|stop|bp .loop|clear|reset|status]  Unicorn WASM debugger',
 		 '  ls | cat file | rm file | hexdump file | file file | echo ... | clear',
 		].forEach(function (l) { say(l); });
 		return { lines: lines };
 	  }
-	  say('bash: ' + cmd + ': command not found (try: nasm, fasm, ld, gcc, debug, ls, cat, hexdump, file, rm, echo, clear, help)', true);
+	  say('bash: ' + cmd + ': command not found (try: nasm, fasm, ld, debug, ls, cat, hexdump, file, rm, echo, clear, help)', true);
 	  return { lines: lines };
 	} catch (e) {
 	  say('error: ' + (e && e.message ? e.message : String(e)), true);
@@ -7121,10 +7121,10 @@ var MUnicorn=(()=>{var _scriptName=globalThis.document?.currentScript?.src;retur
 	syncEditor();
 	if (/^\s*fasm(?:\s|$)/.test(line)) return afterCmd(line, await runFasmCmd(line));
 	if (/^\s*debug(?:\s|$)/.test(line)) return afterCmd(line, await dbg.command(line));
-	var tool = /^\s*(nasm|ld|gcc)(?:\s|$)/.exec(line);
+	var tool = /^\s*(nasm|ld)(?:\s|$)/.exec(line);
 	if (tool) {
-	  var t = tool[1] === 'gcc' ? 'ld' : tool[1];
-	  return afterCmd(line, await runWasmTool(t === 'ld' && tool[1] === 'gcc' ? gccToLd(line) : line, t));
+	  // No gcc, no driver shim, no rewriting: what you type is what ld gets.
+	  return afterCmd(line, await runWasmTool(line, tool[1]));
 	}
 	return afterCmd(line, core.execCommand(line, { files: files }));
   }
@@ -7139,7 +7139,7 @@ var MUnicorn=(()=>{var _scriptName=globalThis.document?.currentScript?.src;retur
 	  }
 	  var toks = line.trim().split(/\s+/);
 	  try {
-		if (toks[0] === 'ld' || toks[0] === 'gcc') {
+		if (toks[0] === 'ld') {
 		  var oi = toks.indexOf('-o');
 		  var ob = oi >= 0 ? toks[oi + 1] : 'a.out';
 		  if (ob && files.has(ob)) download(ob);
@@ -7847,13 +7847,6 @@ async function runWasmTool(line, tool) {
 	}
   } catch (e) { lines = [{ t: tool + ': ' + (e && e.message ? e.message : String(e)), err: true }]; }
   return { lines: lines };
-}
-function gccToLd(line) {
-  var args = commandArgs(line).slice(1).filter(function (a) {
-	return a !== '-nostdlib' && a !== '-static' && !/^-Wl,/.test(a);
-  });
-  if (!args.some(function (a) { return a === '-e' || /^-e/.test(a); })) args = ['-e', '_start'].concat(args);
-  return 'ld ' + args.join(' ');
 }
 window.NasmToolchains = {
   get: getWasmTool,
@@ -14919,7 +14912,7 @@ function ensureMusl() {
   log('NASM editor ready. Write code, press "Compile with NASM", then link it.');
   log('In the terminal you can also type full commands yourself, e.g.:');
   log('  nasm -f elf64 main.asm -o main.o');
-  log('  ld -o program main.o        (or: gcc -nostdlib -static -o program main.o)');
+  log('  ld -static -o program main.o -lc   (musl libc is at /lib/libc.a)');
   log('  debug                       load into the Unicorn WASM debugger (then "debug step"/"debug run")');
   log('Type "help" for all commands.');
 

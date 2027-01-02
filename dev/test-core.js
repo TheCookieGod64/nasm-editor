@@ -40,8 +40,11 @@ r = run('clear', files);
 check('clear flag set', r.clear === true);
 r = run('help', files);
 check('help mentions nasm, ld and debugger', r.lines.some(l => /nasm -f elf64/.test(l.t)) && r.lines.some(l => /Unicorn WASM debugger/.test(l.t)));
+check('help lists fasm + musl libc', r.lines.some(l => /fasm main.asm program/.test(l.t)) && r.lines.some(l => /musl libc.a/.test(l.t)));
 r = run('frobnicate', files);
 check('unknown command errors', r.lines[0].err && /command not found/.test(r.lines[0].t));
+r = run('gcc -nostdlib -o program main.o', files);
+check('gcc is not a shell command', r.lines[0].err && /command not found/.test(r.lines[0].t) && !/gcc, debug/.test(r.lines[0].t));
 
 r = run('rm main.asm', files);
 check('rm deletes file', r.lines.length === 0 && !files.has('main.asm'));

@@ -75,7 +75,7 @@ The editor ships **four assemblers** and a **C library**, all compiled to WebAss
 
 | **Blink (jart/blink) WASM + fasm.x64 1.73.35** | FASM Intel, `format`/`include`/macros in-source | `dev/toolchain/blinkenlib.{js,wasm}`, `dev/toolchain/fasm.x64` |
 
-All linking goes through **GNU `ld -static`** — no gcc wrapper, no dynamic linking. The compile step has a dropdown to pick which assembler produced the object.
+All linking goes through **GNU `ld -static`** — no gcc, no driver shim, no dynamic linking. The compile step has a dropdown to pick which assembler produced the object.
 
 ## Locked static linking + the real musl libc
 
@@ -87,7 +87,7 @@ $ ld -static main.o -o program -lc [safe flags]
 
 `-lc` is what makes musl real rather than decorative. `dev/toolchain/musl-libc.a.zst` (musl 1.2.5, 2.5 MB `libc.a`, 1345 members) is base64-inlined by `dev/build.py`, decompressed once through the embedded zstd WASM by `ensureMusl()`, and installed by `installMusl()` in `dev/toolchain-runner.js` at `/lib/libc.a` — one of the `SEARCH_DIR`s compiled into `ld.wasm` — before *every* `ld` run. So a source with `extern printf` / `call printf` links against real musl `printf`, producing a static `EXEC` ELF with no `PT_INTERP` and no dynamic section. Objects that reference no libc symbols pull in no members, so the ordinary syscall-only examples are unchanged.
 
-`/lib/libc.a` is installed for terminal `ld` runs too, so `ld main.o -o program -lc` works there. **Only the terminal is unlocked**: a command you type goes straight through `runCmd()` → `runWasmTool()` with no rewriting, so you can link however you like if you explicitly type it. `dev/test-musl-static.js` verifies the lock, the stripped flags, and the resulting static musl binary actually running.
+`/lib/libc.a` is installed for terminal `ld` runs too, so `ld main.o -o program -lc` works there. **Only the terminal is unlocked**: a command you type goes straight through `runCmd()` → `runWasmTool()` with no rewriting, so you can link however you like if you explicitly type it. There is no `gcc` command and no `gccToLd` compatibility shim — typing `gcc` gives `command not found`. If you want something beyond `nasm` / `fasm` / `ld`, write it yourself. `dev/test-musl-static.js` verifies the lock, the stripped flags, and the resulting static musl binary actually running.
 
 So yes, `extern printf` works in NASM. Paste this, press **Compile with NASM**, then **Link** (or **Load & Debug** in step 3):
 
@@ -107,7 +107,7 @@ _start:
   syscall
 ```
 
-There is no `gcc`/`crt` wrapper, so `_start` is the real entry point: keep the SysV AMD64 ABI yourself (16-byte stack alignment before `call`, `al` = number of XMM registers for varargs). libc functions that need libc startup (`__libc_start_main`, TLS, `atexit`, full `malloc`-heavy stdio paths) may not work from a bare `_start` — plain `printf`, `strlen`, `memcpy`, `snprintf` etc. do. Step 3 (Unicorn WASM debugger) uses the same `ld -static ... -lc` link and emulates musl's `writev` (20) and `ioctl` (16) syscalls, so `printf` output shows up in the debugger too.
+There is no gcc and no `crt` wrapper, so `_start` is the real entry point: keep the SysV AMD64 ABI yourself (16-byte stack alignment before `call`, `al` = number of XMM registers for varargs). libc functions that need libc startup (`__libc_start_main`, TLS, `atexit`, full `malloc`-heavy stdio paths) may not work from a bare `_start` — plain `printf`, `strlen`, `memcpy`, `snprintf` etc. do. Step 3 (Unicorn WASM debugger) uses the same `ld -static ... -lc` link and emulates musl's `writev` (20) and `ioctl` (16) syscalls, so `printf` output shows up in the debugger too.
 
 > **albert check:** four assemblers + a libc + an x86-64 CPU emulator, all in one HTML file. no server. no CDN. no install. still compiles. still links. still debugs.
 

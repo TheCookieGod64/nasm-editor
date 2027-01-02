@@ -83,13 +83,6 @@ async function runWasmTool(line, tool) {
   } catch (e) { lines = [{ t: tool + ': ' + (e && e.message ? e.message : String(e)), err: true }]; }
   return { lines: lines };
 }
-function gccToLd(line) {
-  var args = commandArgs(line).slice(1).filter(function (a) {
-    return a !== '-nostdlib' && a !== '-static' && !/^-Wl,/.test(a);
-  });
-  if (!args.some(function (a) { return a === '-e' || /^-e/.test(a); })) args = ['-e', '_start'].concat(args);
-  return 'ld ' + args.join(' ');
-}
 window.NasmToolchains = {
   get: getWasmTool,
   run: runWasmTool,

@@ -63,7 +63,7 @@ setTimeout(async () => {
     check('run note visible', $('runNote').style.display === 'block' && $('runNote').textContent.indexOf('chmod +x program') >= 0, $('runNote').textContent);
     check('file list has program', $('filelist').textContent.indexOf('program') >= 0);
 
-    // gcc wrapper removed — linker is always ld -static
+    // no gcc at all — the linker is always ld -static
     $('linkflags').value = '-nostdlib -static';
     $('linkflags').dispatchEvent(new window.Event('input'));
     check('link preview with flags', $('linkpreview').textContent === '$ ld -static main.o -o program -lc -nostdlib -static', $('linkpreview').textContent);
@@ -74,6 +74,11 @@ setTimeout(async () => {
 
     await termCmd('ld -static -o program2 main.o');
     check('terminal ld worked', $('filelist').textContent.indexOf('program2') >= 0, $('term').textContent.slice(-300));
+    // gcc is gone entirely: no driver, no shim, no rewriting to ld.
+    check('no gccToLd shim in the page', typeof window.gccToLd === 'undefined' && !html.includes('function gccToLd'));
+    await termCmd('gcc -nostdlib -static -o program3 main.o');
+    check('gcc is command not found', /bash: gcc: command not found/.test($('term').textContent), $('term').textContent.slice(-260));
+    check('gcc produced no output file', $('filelist').textContent.indexOf('program3') < 0);
     await termCmd('file program');
     check('terminal file works', /ELF 64-bit.*executable/.test($('term').textContent));
     await termCmd('hexdump main.o');
