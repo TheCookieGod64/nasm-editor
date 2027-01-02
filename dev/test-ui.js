@@ -158,6 +158,29 @@ setTimeout(async () => {
     await termCmd('clear');
     check('clear works', $('term').textContent.trim() === '', JSON.stringify($('term').textContent.slice(0, 100)));
 
+    // ---- the Albert check card on index.html ITSELF ----
+    const roast = document.querySelector('.card.roast');
+    check('albert check card exists in index.html', !!roast);
+    const roastText = roast ? roast.textContent : '';
+    check('albert check card lists all four assemblers',
+      ['nasm', 'GNU AS', 'uasm', 'fasm'].every(t => roastText.indexOf(t) >= 0) &&
+      /Four real assemblers/.test(roastText), roastText.slice(0, 120));
+    check('albert check card mentions musl libc at /lib/libc.a and -lc',
+      /musl 1\.2\.5/.test(roastText) && /libc\.a/.test(roastText) &&
+      /\/lib\/libc\.a/.test(roastText) && /-lc/.test(roastText) &&
+      /extern printf/.test(roastText) && /PT_INTERP/.test(roastText));
+    check('albert check card mentions Blink /workspace + IndexedDB and verbatim strings',
+      /Blink/.test(roastText) && /\/workspace/.test(roastText) &&
+      /IndexedDB/.test(roastText) && /verbatim/.test(roastText));
+    check('albert check score counts the assemblers and the libc',
+      /Playgrounds 0 — 4 assemblers \+ 1 libc \+ 1 html file/.test(roastText));
+    const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
+    check('README albert check names the four assemblers and musl libc',
+      /\*\*albert check:\*\* four assemblers \(`nasm`, `as`, `uasm`, `fasm`\) \+ musl `libc\.a`/.test(readme));
+    check('README has an Albert check section about the card in the page',
+      /## Albert check \(in the page itself\)/.test(readme) &&
+      /Playgrounds 0 — 4 assemblers \+ 1 libc \+ 1 html file/.test(readme));
+
     console.log('\n' + pass + ' passed, ' + fail + ' failed');
   } catch (e) {
     console.log('EXCEPTION', e && e.stack || e);

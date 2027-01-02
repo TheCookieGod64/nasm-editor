@@ -583,18 +583,19 @@
         <h3>✓ this one html file</h3>
         <ul>
           <li>One file. Double-click it — even straight off a USB stick. No server, no queue, no spinner of death.</li>
-          <li>Click <b>COMPILE WITH NASM</b> in hot-pink neon like you're firing up a 1994 arcade cabinet.</li>
-          <li>Click <b>LINK</b> and a <b>real binary auto-downloads</b> to your machine. Not a screenshot. A file. That runs. Verified against real GNU ld.</li>
-          <li>Click <b>ASSEMBLE WITH FASM</b> and the real <span class="mono">fasm.x64</span> boots inside <b>Blink</b>, the tiny x86-64-linux emulator compiled to WASM — the assembled binary lands in the workspace and auto-downloads.</li>
+          <li><b>Four real assemblers</b>, not one: <span class="mono">nasm</span>, <span class="mono">as</span> (GNU AS, AT&amp;T), <span class="mono">uasm</span> (MASM) and <span class="mono">fasm</span> — each with its own WASM build, its own dropdown option, its own syntax and its own real terminal command. Click <b>COMPILE</b> in hot-pink neon like you're firing up a 1994 arcade cabinet.</li>
+          <li>Click <b>LINK</b> and a <b>real binary auto-downloads</b> to your machine. Not a screenshot. A file. That runs. Verified against real GNU <span class="mono">ld -static ... -lc</span>.</li>
+          <li><b>A real C library</b>, not a shim: musl 1.2.5 <span class="mono">libc.a</span> (2.5 MB, 1345 members) is zstd-compressed inside this file, unpacked by embedded zstd WASM and installed at <span class="mono">/lib/libc.a</span> (and in Blink's virtual FS). <span class="mono">extern printf</span> links against real musl <span class="mono">printf</span> into a fully static ELF — no <span class="mono">PT_INTERP</span>, no dynamic section, no gcc.</li>
+          <li>Click <b>ASSEMBLE WITH FASM</b> and the real <span class="mono">fasm.x64</span> runs inside <b>Blink</b>, the tiny x86-64-linux emulator compiled to WASM — booted with the site, cwd <span class="mono">/workspace</span> synced with IndexedDB, command strings passed verbatim. The binary lands in the workspace and auto-downloads.</li>
           <li>Step through real x86-64 machine code with an embedded <b>Unicorn WASM CPU debugger</b> — single-step, breakpoints, registers, stack and syscalls, all offline.</li>
           <li>Offline. Airplane mode. School PC from 2009. Still compiles. Still links. Still downloads. Still debugs.</li>
           <li>Your code never leaves your browser. Privacy: absolute. Server load: zero. Albert's datacenter: deeply jealous.</li>
-          <li>Neon syntax highlighting, line numbers that actually line up, and a real terminal where you type real <span class="mono">nasm</span>/<span class="mono">fasm</span>/<span class="mono">ld</span>/<span class="mono">debug</span> commands like a grown-up.</li>
-          <li>A few megabytes of pure neon truth — assembler, linker and a real CPU debugger in a single file — while Albert is still waiting for his server to wake up.</li>
+          <li>Neon syntax highlighting, line numbers that actually line up, and a real terminal where you type real <span class="mono">nasm</span>/<span class="mono">as</span>/<span class="mono">uasm</span>/<span class="mono">fasm</span>/<span class="mono">ld -static -o program main.o -lc</span>/<span class="mono">debug</span> commands like a grown-up.</li>
+          <li>A few megabytes of pure neon truth — four assemblers, musl libc, GNU ld, Blink and a real CPU debugger in a single file — while Albert is still waiting for his server to wake up.</li>
         </ul>
       </div>
     </div>
-    <p class="score">Playgrounds 0 — 1 html file</p>
+    <p class="score">Playgrounds 0 — 4 assemblers + 1 libc + 1 html file</p>
   </div>
 </div>
 

@@ -120,7 +120,11 @@ _start:
 
 There is no gcc and no `crt` wrapper, so `_start` is the real entry point: keep the SysV AMD64 ABI yourself (16-byte stack alignment before `call`, `al` = number of XMM registers for varargs). libc functions that need libc startup (`__libc_start_main`, TLS, `atexit`, full `malloc`-heavy stdio paths) may not work from a bare `_start` — plain `printf`, `strlen`, `memcpy`, `snprintf` etc. do. Step 3 (Unicorn WASM debugger) uses the same `ld -static ... -lc` link and emulates musl's `writev` (20) and `ioctl` (16) syscalls, so `printf` output shows up in the debugger too.
 
-> **albert check:** four assemblers + a libc + an x86-64 CPU emulator, all in one HTML file. no server. no CDN. no install. still compiles. still links. still debugs.
+> **albert check:** four assemblers (`nasm`, `as`, `uasm`, `fasm`) + musl `libc.a` + GNU `ld` + Blink + a Unicorn x86-64 CPU debugger, all in one HTML file. no server. no CDN. no install. still compiles. still links. still debugs.
+
+## Albert check (in the page itself)
+
+`index.html` contains the **Albert check** comparison card (`<div class="card roast">` in `dev/template.html`), and it lists what this file actually ships: **four real assemblers** (`nasm`, `as` / GNU AS, `uasm`, `fasm` via Blink) as dropdown options *and* real terminal commands, plus **musl 1.2.5 `libc.a`** (2.5 MB, 1345 members, zstd-compressed in the HTML, unpacked by embedded zstd WASM at `/lib/libc.a` and inside Blink's FS). It calls out `ld -static ... -lc`, `extern printf` linking against real musl `printf`, no `PT_INTERP`, no dynamic section and no gcc, plus the Unicorn WASM debugger and Blink's `/workspace` cwd synced with IndexedDB. The score line reads **Playgrounds 0 — 4 assemblers + 1 libc + 1 html file**. `dev/test-ui.js` asserts this text on `index.html` itself so the card cannot go stale again.
 
 ## FASM through Blink
 
