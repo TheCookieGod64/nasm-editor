@@ -66,6 +66,7 @@
       if (cmd === 'help') {
         ['Commands you can type here:',
          '  nasm -f elf64 main.asm -o main.o   assemble (formats: elf64, elf32, bin)',
+         '  fasm main.asm program              assemble with FASM inside the Blink x86-64 emulator',
          '  ld -o program main.o               link objects into an executable',
          '  gcc -nostdlib -o program main.o    link via the gcc driver (no libc in browser)',
          '  debug [start|step|run|stop|bp .loop|clear|reset|status]  Unicorn WASM debugger',
@@ -73,7 +74,7 @@
         ].forEach(function (l) { say(l); });
         return { lines: lines };
       }
-      say('bash: ' + cmd + ': command not found (try: nasm, ld, gcc, debug, ls, cat, hexdump, file, rm, echo, clear, help)', true);
+      say('bash: ' + cmd + ': command not found (try: nasm, fasm, ld, gcc, debug, ls, cat, hexdump, file, rm, echo, clear, help)', true);
       return { lines: lines };
     } catch (e) {
       say('error: ' + (e && e.message ? e.message : String(e)), true);

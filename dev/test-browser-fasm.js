@@ -1,0 +1,144 @@
+// Real-browser end-to-end test for "Assemble with FASM" → blink → workspace →
+// auto-download. Needs playwright + a Chromium binary (npm i playwright).
+// Set PLAYWRIGHT_BROWSERS_PATH if the browsers live somewhere non-default.
+//
+//   node dev/test-browser-fasm.js
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const assert = require('assert');
+
+let chromium;
+try { ({ chromium } = require('playwright')); }
+catch (e) {
+  console.log('SKIP: playwright is not installed (npm i playwright && npx playwright install chromium)');
+  process.exit(0);
+}
+
+const html = path.join(__dirname, '..', 'index.html');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nasm-editor-fasm-'));
+let pass = 0, fail = 0;
+
+async function check(name, fn) {
+  try { await fn(); pass++; console.log('PASS', name); }
+  catch (e) { fail++; console.log('FAIL', name, e.message); }
+}
+async function fresh(browser) {
+  const ctx = await browser.newContext({ acceptDownloads: true });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('dialog', d => d.accept());   // example-swap confirm
+  await page.goto('file://' + html);
+  await page.waitForSelector('#fasmBtn');
+  return { ctx, page, errors };
+}
+async function save(dl, name) {
+  const dest = path.join(tmp, name);
+  await dl.saveAs(dest);
+  return fs.readFileSync(dest);
+}
+
+(async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--allow-file-access-from-files'] });
+
+  // 1. the button itself
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.selectOption('#example', 'fasm');   // loads FASM source + greet.inc, selects FASM
+    await check('FASM example selects the Blink assembler', async () =>
+      assert.strictEqual(await page.inputValue('#assembler'), 'fasm'));
+    await check('the button is named "Assemble with FASM"', async () =>
+      assert.strictEqual((await page.textContent('#fasmBtn')).trim(), 'Assemble with FASM'));
+
+    const dlP = page.waitForEvent('download', { timeout: 60000 });
+    await page.click('#fasmBtn');
+    const dl = await dlP;
+    const bytes = await save(dl, 'button-program');
+    await check('button auto-downloads the assembled ELF', () =>
+      assert.strictEqual(dl.suggestedFilename(), 'program'));
+    await check('downloaded ELF is a real 64-bit executable', () => {
+      assert(bytes.length > 100, 'too small: ' + bytes.length);
+      assert.strictEqual(bytes.subarray(0, 4).toString('hex'), '7f454c46');
+      assert.strictEqual(bytes[4], 2);
+    });
+    const term = await page.textContent('#term');
+    await check('terminal shows blink boot + real FASM output', () => {
+      assert(/blink: booting x86-64 emulator with FASM 1\.73\.35/.test(term));
+      assert(/\$ \/bin\/fasm \/workspace\/main\.asm \/workspace\/program/.test(term));
+      assert(/flat assembler  version 1\.73\.35/.test(term));
+      assert(/\d+ passes, \d+ bytes/.test(term));
+    });
+    await check('output landed in the Explorer as an EXE', async () =>
+      assert(/EXEprogram\d+B/.test(await page.textContent('#filelist'))));
+    await check('included file was visible inside blink', async () =>
+      assert(/greet\.inc/.test(await page.textContent('#filelist'))));
+    await check('no page errors', () => assert.deepStrictEqual(errors, []));
+    await ctx.close();
+  }
+
+  // 2. `fasm` in the terminal, with a FASM flag
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.selectOption('#example', 'fasm');
+    const dlP = page.waitForEvent('download', { timeout: 60000 });
+    await page.fill('#termin', 'fasm main.asm program -m 32768');
+    await page.press('#termin', 'Enter');
+    const dl = await dlP;
+    const bytes = await save(dl, 'terminal-program');
+    await check('terminal fasm command auto-downloads', () =>
+      assert.strictEqual(dl.suggestedFilename(), 'program'));
+    await check('terminal download is a real ELF', () =>
+      assert.strictEqual(bytes.subarray(0, 4).toString('hex'), '7f454c46'));
+    await check('FASM -m flag reaches fasm.x64 inside blink', async () =>
+      assert(/32768 kilobytes memory/.test(await page.textContent('#term'))));
+    await check('no page errors', () => assert.deepStrictEqual(errors, []));
+    await ctx.close();
+  }
+
+  // 3. dropdown path
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.selectOption('#example', 'fasm');
+    await check('dropdown builds the fasm command', async () =>
+      assert.strictEqual(await page.textContent('#cmdpreview'), '$ fasm main.asm program'));
+    const dlP = page.waitForEvent('download', { timeout: 60000 });
+    await page.click('#compileBtn');
+    const dl = await dlP;
+    await check('Compile with FASM (Blink) downloads', () =>
+      assert.strictEqual(dl.suggestedFilename(), 'program'));
+    await check('no page errors', () => assert.deepStrictEqual(errors, []));
+    await ctx.close();
+  }
+
+  // 4. the two download helpers no longer shadow each other
+  {
+    const { ctx, page } = await fresh(browser);
+    const dlP = page.waitForEvent('download', { timeout: 60000 });
+    await page.click('#zipBtn');
+    const dl = await dlP;
+    const bytes = await save(dl, 'workspace.zip');
+    await check('ZIP export still works (downloadBytes rename)', () => {
+      assert.strictEqual(dl.suggestedFilename(), 'workspace.zip');
+      assert.strictEqual(bytes.subarray(0, 2).toString(), 'PK');
+    });
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await fresh(browser);
+    const dlP = page.waitForEvent('download', { timeout: 60000 });
+    await page.click('#compileBtn');   // NASM
+    await page.click('#linkBtn');      // ld, auto-download
+    const dl = await dlP;
+    const bytes = await save(dl, 'nasm-program');
+    await check('NASM+ld auto-download is the real binary', () => {
+      assert.strictEqual(dl.suggestedFilename(), 'program');
+      assert.strictEqual(bytes.subarray(0, 4).toString('hex'), '7f454c46');
+    });
+    await ctx.close();
+  }
+
+  await browser.close();
+  console.log('\n' + pass + ' passed, ' + fail + ' failed');
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error('FATAL', e); process.exit(1); });

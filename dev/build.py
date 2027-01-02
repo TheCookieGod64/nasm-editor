@@ -6,7 +6,8 @@ tpl = (root / 'dev' / 'template.html').read_text(encoding='utf-8')
 tc = root / 'dev' / 'toolchain'
 wasm_b64 = {
     name: base64.b64encode((tc / name).read_bytes()).decode('ascii')
-    for name in ('nasm.wasm', 'ld.wasm', 'zstd.wasm', 'lzma2.wasm', 'as.wasm', 'uasm.wasm', 'musl-libc.a.zst')
+    for name in ('nasm.wasm', 'ld.wasm', 'zstd.wasm', 'lzma2.wasm', 'as.wasm', 'uasm.wasm',
+                 'musl-libc.a.zst', 'blinkenlib.wasm', 'fasm.x64')
 }
 def glue(name, wasm_name):
   text = (tc / name).read_text(encoding='utf-8')
@@ -41,7 +42,15 @@ parts = {
     '/*__LZMA2_EM__*/': (root / 'dev' / 'lzma2-em.js').read_text(encoding='utf-8'),
     '/*__AS_EM__*/': (root / 'dev' / 'toolchain' / 'as-em.js').read_text(encoding='utf-8'),
     '/*__UASM_EM__*/': (root / 'dev' / 'toolchain' / 'uasm-em.js').read_text(encoding='utf-8'),
+    # Blink is the x86-64-linux emulator that runs the real, unmodified fasm.x64
+    # ELF. Its Emscripten glue is a classic script (no import.meta / export).
+    '/*__BLINK_EM__*/': (root / 'dev' / 'toolchain' / 'blinkenlib.js').read_text(encoding='utf-8'),
+    '/*__BLINK_FASM__*/': (root / 'dev' / 'blink-fasm.js').read_text(encoding='utf-8'),
 }
+_blink_glue = parts['/*__BLINK_EM__*/']
+assert 'var _scriptName = import.meta.url;' not in _blink_glue, 'blink glue still uses import.meta'
+assert "new URL('blinkenlib.wasm', import.meta.url)" not in _blink_glue, 'blink glue still uses import.meta'
+assert 'export default blinkenlib;' not in _blink_glue, 'blink glue must be a classic script'
 raw = tpl
 for marker, content in parts.items():
     assert marker in raw, 'missing marker ' + marker

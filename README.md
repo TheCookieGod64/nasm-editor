@@ -1,6 +1,6 @@
 # NASM Editor
 
-A single-file, offline x86-64 editor with **four assemblers** (NASM, GNU AS, UASM, FASM) + **GNU ld** + **musl libc** — all compiled to WebAssembly — a terminal, and a **Unicorn Engine x86-64 WASM debugger**.
+A single-file, offline x86-64 editor with **four assemblers** (NASM, GNU AS, UASM, and **FASM inside the Blink x86-64-linux emulator**) + **GNU ld** + **musl libc** — all running in WebAssembly — a terminal, and a **Unicorn Engine x86-64 WASM debugger**.
 Open `index.html` directly in a browser — even from a USB stick via `file://` on another PC — with no server, no CDN, no install and no network access.
 
 The WASM modules (and Unicorn) are embedded as base64 in `index.html` and instantiated from memory; there is no `fetch()`, no external `.wasm`, and no `<script src>` / `<link href>`.
@@ -73,9 +73,38 @@ The editor ships **four assemblers** and a **C library**, all compiled to WebAss
 | **UASM 2.63** | MASM-compatible, AVX-512, OOP macros | `dev/toolchain/uasm.{js,wasm}` |
 | **musl 1.2.5** | C library (2.5 MB archive, zstd-compressed) | `dev/toolchain/musl-libc.a.zst` |
 
+| **Blink (jart/blink) WASM + fasm.x64 1.73.35** | FASM Intel, `format`/`include`/macros in-source | `dev/toolchain/blinkenlib.{js,wasm}`, `dev/toolchain/fasm.x64` |
+
 All linking goes through **GNU `ld -static`** — no gcc wrapper, no dynamic linking. The compile step has a dropdown to pick which assembler produced the object.
 
-> **albert check:** four assemblers + a libc, all in one HTML file. no server. no CDN. no install. still compiles. still links. still debugs.
+> **albert check:** four assemblers + a libc + an x86-64 CPU emulator, all in one HTML file. no server. no CDN. no install. still compiles. still links. still debugs.
+
+## FASM through Blink
+
+FASM is the odd one out: rather than recompiling it to WASM, the editor boots **Blink** — Justine Tunney's tiny x86-64-linux user-mode emulator (<https://github.com/jart/blink>) compiled to WebAssembly as a C library — with the **official `fasm.x64`** static ELF installed in Blink's virtual filesystem at `/bin/fasm`. Blink interprets the real, unmodified x86-64 binary on an emulated CPU inside the tab. No server, no `fetch()`, no network: `blinkenlib.wasm` and `fasm.x64` are base64-inlined by `dev/build.py` next to nasm/ld/unicorn.
+
+The button does exactly one thing:
+
+1. **Assemble with FASM** → Blink boots lazily with FASM already installed (`/bin/fasm`, chmod 0777).
+2. Every workspace file is synced into Blink's `/workspace` (so `include 'greet.inc'`, macros and multi-file projects work).
+3. `/bin/fasm /workspace/main.asm /workspace/program` runs under the emulated x86-64 CPU; stdout/stderr and the exit status go to the terminal.
+4. Every file Blink produced is copied back into the Explorer and saved to IndexedDB as usual.
+5. The assembled binary **auto-downloads** to your machine. Select *Example: FASM hello (Blink)* and press the button: you get a 233-byte static x86-64 ELF that prints `Hello from FASM on Blink!`.
+
+The same path is reachable from the **Assembler** dropdown (`FASM (via Blink emulator)`) and from the terminal:
+
+```
+fasm main.asm program            # input, output
+fasm main.asm program -m 32768   # FASM flags (-m, -p, -d NAME=V, -s file) pass straight through
+```
+
+FASM chooses its output format with the `format` directive in the source (`format ELF64 executable 3`, `format binary`, …), so the *Format* dropdown is disabled for it and the default output is `program`, not `main.o`. `dev/blink-fasm.js` holds the whole boot/sync/run/collect loop; `dev/setup-blink-fasm.sh` reproduces fetching the assets:
+
+```sh
+wget https://flatassembler.net/fasm-1.73.35.tgz
+tar xzf fasm-1.73.35.tgz
+cp fasm/fasm.x64 dev/toolchain/fasm.x64      # installed at /bin/fasm inside Blink
+```
 
 ## License
 
@@ -86,12 +115,14 @@ All linking goes through **GNU `ld -static`** — no gcc wrapper, no dynamic lin
 - **UASM 2.63 WASM (`dev/toolchain/uasm.{js,wasm}`)**: **Sybase Open Watcom Public License**, source at <https://github.com/Terraspace/UASM>.
 - **musl 1.2.5 (`dev/toolchain/musl-libc.a.zst`)**: **MIT**, source at <https://musl.libc.org/>.
 - **Unicorn Engine x86 WASM (`dev/unicorn_x86.js`)**: **GPL-2.0-only**, verbatim license and upstream source links in [`LICENSE-UNICORN`](LICENSE-UNICORN); upstream at <https://github.com/unicorn-engine/unicorn> and <https://github.com/AlexAltea/unicorn.js>.
+- **Blink x86-64-linux emulator WASM (`dev/toolchain/blinkenlib.{js,wasm}`)**: **ISC**, text in [`LICENSE-BLINK`](LICENSE-BLINK); upstream at <https://github.com/jart/blink>, WASM library port <https://github.com/robalb/blink>, prebuilt in <https://github.com/robalb/x86-64-playground>.
+- **flat assembler 1.73.35 (`dev/toolchain/fasm.x64`)**: **flat assembler license**, verbatim in [`LICENSE-FASM`](LICENSE-FASM); upstream at <https://flatassembler.net/>. Its license terms cannot be changed by redistribution; the binary is embedded as-is and invoked as a separate executable by Blink.
 
 This website ships no release assets and has no releases — `index.html` is the site.
 
 ## Development
 
-`index.html` is generated from `dev/template.html`, `dev/build.py`, `dev/toolchain/*`, `dev/unicorn_x86.js`, `dev/nasm-core.js`, `dev/toolchain-runner.js` and `dev/debugger.js`:
+`index.html` is generated from `dev/template.html`, `dev/build.py`, `dev/toolchain/*`, `dev/unicorn_x86.js`, `dev/nasm-core.js`, `dev/toolchain-runner.js`, `dev/blink-fasm.js` and `dev/debugger.js`:
 
 ```sh
 python3 dev/build.py
@@ -104,6 +135,9 @@ node dev/test-archive.js  # requires jsdom; zip / tar / gzip + Explorer ZIP/Unzi
 node dev/test-zstd-wasm.js # the self-built zstd WASM decompressor (Node; needs WebAssembly)
 node dev/test-zip.js       # ZIP export/import round-trip + archive comment (reads index.html)
 node dev/test-import.js    # end-to-end zip / zstd / 7z import through the built index.html
+node dev/test-blink-fasm.js # real blinkenlib.wasm + fasm.x64 end-to-end (Node; needs WebAssembly)
+node dev/test-browser-fasm.js # real Chromium: the button → blink → workspace → download (needs playwright)
+bash dev/setup-blink-fasm.sh # re-fetch the FASM tarball + Blink WASM assets (wget, tar)
 ```
 
 `dev/` is the readable Corresponding Source for `index.html`.

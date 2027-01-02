@@ -16,6 +16,10 @@
   - GNU ld 2.44 / Binutils (https://sourceware.org/binutils/) — GPL-3.0-or-later, see LICENSE-LD
   - Unicorn Engine x86 WASM (https://github.com/unicorn-engine/unicorn and
     https://github.com/AlexAltea/unicorn.js) — GPL-2.0-only, see LICENSE-UNICORN
+  - Blink x86-64-linux emulator WASM (https://github.com/jart/blink,
+    https://github.com/robalb/x86-64-playground) — ISC, see LICENSE-BLINK
+  - flat assembler 1.73.35 fasm.x64 (https://flatassembler.net/) —
+    see LICENSE-FASM
   Upstream source code lives at those upstream projects; this website ships
   no release assets, only this page plus its readable source under dev/.
 -->
@@ -388,6 +392,7 @@
         <option value="hello">Example: Hello, world!</option>
         <option value="sum">Example: Sum 1..100</option>
         <option value="echo">Example: Echo input</option>
+        <option value="fasm">Example: FASM hello (Blink)</option>
       </select>
     </div>
     <div class="winbody editbody">
@@ -474,6 +479,7 @@
         <option value="nasm" selected>NASM</option>
         <option value="as">GNU AS (gas)</option>
         <option value="uasm">UASM (MASM-compatible)</option>
+        <option value="fasm">FASM (via Blink emulator)</option>
       </select>
       <label for="format">Format</label>
       <select id="format">
@@ -486,8 +492,11 @@
       <label for="extra">FLAGS</label>
       <input type="text" id="extra" placeholder="Any flags, e.g. -g -F dwarf -DNAME=1" class="mono">
       <div class="cmdpreview mono" id="cmdpreview">$ nasm -f elf64 main.asm -o main.o</div>
+      <p class="hint" id="fasmNote" style="display:none">FASM picks its output format from the <span class="mono">format</span> directive in the source; <span class="mono">FLAGS</span> go straight to <span class="mono">fasm.x64</span> (e.g. <span class="mono">-m 32768</span>).</p>
       <div class="row">
         <button id="compileBtn">Compile with NASM</button>
+        <button type="button" id="fasmBtn" class="secondary">Assemble with FASM</button>
+        <span class="autonote">blink → workspace → auto-download</span>
       </div>
     </div>
   </div>
@@ -573,6 +582,7 @@
           <li>One file. Double-click it — even straight off a USB stick. No server, no queue, no spinner of death.</li>
           <li>Click <b>COMPILE WITH NASM</b> in hot-pink neon like you're firing up a 1994 arcade cabinet.</li>
           <li>Click <b>LINK</b> and a <b>real binary auto-downloads</b> to your machine. Not a screenshot. A file. That runs. Verified against real GNU ld.</li>
+          <li>Click <b>ASSEMBLE WITH FASM</b> and the real <span class="mono">fasm.x64</span> boots inside <b>Blink</b>, the tiny x86-64-linux emulator compiled to WASM — the assembled binary lands in the workspace and auto-downloads.</li>
           <li>Step through real x86-64 machine code with an embedded <b>Unicorn WASM CPU debugger</b> — single-step, breakpoints, registers, stack and syscalls, all offline.</li>
           <li>Offline. Airplane mode. School PC from 2009. Still compiles. Still links. Still downloads. Still debugs.</li>
           <li>Your code never leaves your browser. Privacy: absolute. Server load: zero. Albert's datacenter: deeply jealous.</li>
@@ -587,11 +597,17 @@
 
 <footer>
   <p><b>Running your program:</b> download it from the Explorer (↓), then on Linux: <code>chmod +x program &amp;&amp; ./program</code> (elf32 needs 32-bit support enabled on the system). The <code>.o</code> and <code>bin</code> files are standard formats — you can also link/run them with the real <code>nasm</code>/<code>ld</code>/<code>gcc</code> on your own machine.</p>
-  <p><b>License &amp; upstream:</b> Copyright © 2026 TheCookieGod64 — <a href="LICENSE">GPL-2.0-only</a>; source in <code>dev/</code>. Upstream: <a href="https://www.nasm.us/">NASM</a> (BSD-2-Clause, <a href="LICENSE-NASM">LICENSE-NASM</a>), <a href="https://sourceware.org/binutils/">GNU ld</a> (GPL-3.0-or-later, <a href="LICENSE-LD">LICENSE-LD</a>), <a href="https://github.com/unicorn-engine/unicorn">Unicorn Engine</a> (GPL-2.0-only, <a href="LICENSE-UNICORN">LICENSE-UNICORN</a>). No releases — <code>index.html</code> is the site.</p>
+  <p><b>License &amp; upstream:</b> Copyright © 2026 TheCookieGod64 — <a href="LICENSE">GPL-2.0-only</a>; source in <code>dev/</code>. Upstream: <a href="https://www.nasm.us/">NASM</a> (BSD-2-Clause, <a href="LICENSE-NASM">LICENSE-NASM</a>), <a href="https://sourceware.org/binutils/">GNU ld</a> (GPL-3.0-or-later, <a href="LICENSE-LD">LICENSE-LD</a>), <a href="https://github.com/unicorn-engine/unicorn">Unicorn Engine</a> (GPL-2.0-only, <a href="LICENSE-UNICORN">LICENSE-UNICORN</a>), <a href="https://github.com/jart/blink">Blink</a> (ISC, <a href="LICENSE-BLINK">LICENSE-BLINK</a>), <a href="https://flatassembler.net/">flat assembler 1.73.35</a> (<a href="LICENSE-FASM">LICENSE-FASM</a>). No releases — <code>index.html</code> is the site.</p>
 </footer>
 
 <script>
 /*__WASM_B64__*/
+</script>
+<script>
+/*__BLINK_EM__*/
+</script>
+<script>
+/*__BLINK_FASM__*/
 </script>
 <script>
 /*__NASM_EM__*/
@@ -698,7 +714,34 @@
     '\tsyscall',
     ''
   ].join('\n');
-  var EXAMPLES = { hello: HELLO, sum: SUM, echo: ECHO };
+  /* FASM syntax: format is chosen in the source, not with -f. Blink runs the
+     real fasm.x64 binary on this, so `include`, macros and `format ELF64` work
+     exactly as they do on Linux. */
+  var FASM_HELLO = [
+    '; FASM 1.73.35 — assembled by fasm.x64 inside the Blink x86-64 emulator',
+    'format ELF64 executable 3',
+    'entry _start',
+    '',
+    "include 'greet.inc'",
+    '',
+    'segment readable executable',
+    '_start:',
+    '    mov eax, 1          ; write',
+    '    mov edi, 1',
+    '    mov esi, msg',
+    '    mov edx, msglen',
+    '    syscall',
+    '    mov eax, 60         ; exit',
+    '    xor edi, edi',
+    '    syscall',
+    '',
+    'segment readable writeable',
+    'msg db "Hello from FASM on Blink!", 10',
+    'msglen = $ - msg',
+    ''
+  ].join('\n');
+  var FASM_INC = "; an included file, proving Blink's virtual filesystem works\nGREETING equ 1\n";
+  var EXAMPLES = { hello: HELLO, sum: SUM, echo: ECHO, fasm: FASM_HELLO };
 
   var $ = function (id) { return document.getElementById(id); };
   var editor = $('editor'), gutter = $('gutter'), term = $('term');
@@ -834,10 +877,53 @@
     term.appendChild(span);
     scrollTerm();
   }
+  /* ---- FASM via the Blink x86-64-linux emulator -------------------------
+     `fasm <input> [output] [flags]` boots Blink (with fasm.x64 installed in
+     its virtual FS), syncs the workspace in, assembles under the emulated
+     x86-64 CPU and syncs every produced file back into the Explorer. */
+  function parseFasmArgs(line) {
+    var toks = commandArgs(line).slice(1);
+    var pos = [], flags = [], pending = null;
+    toks.forEach(function (t) {
+      if (pending) { flags.push(pending + ' ' + t); pending = null; return; }
+      if (/^-[mpsd]$/.test(t)) { pending = t; return; }
+      if (/^-/.test(t)) { flags.push(t); return; }
+      pos.push(t);
+    });
+    return { input: pos[0] || 'main.asm', output: pos[1] || 'program', flags: flags.join(' ') };
+  }
+  async function runFasmCmd(line) {
+    if (typeof BlinkFasm === 'undefined') {
+      return { lines: [{ t: 'blink: emulator not embedded in this page', err: true }] };
+    }
+    var p = parseFasmArgs(line);
+    log('blink: booting x86-64 emulator with FASM ' + BlinkFasm.version +
+        ' installed at ' + BlinkFasm.guest, 'cmd');
+    var res;
+    try {
+      res = await BlinkFasm.assemble({ files: files, input: p.input, output: p.output, flags: p.flags });
+    } catch (e) {
+      return { lines: [{ t: 'blink: ' + (e && e.message ? e.message : String(e)), err: true }] };
+    }
+    res.files.forEach(function (bytes, name) {
+      var old = files.get(name);
+      if (!old || old.length !== bytes.length || old.some(function (v, i) { return v !== bytes[i]; })) {
+        files.set(name, bytes);
+      }
+    });
+    var lines = res.lines.slice();
+    lines.unshift({ t: '$ ' + res.command, err: false });
+    if (!res.status && files.has(res.output)) {
+      lines.push({ t: 'blink: ' + res.output + ' (' + files.get(res.output).length +
+                       ' bytes) in the workspace', err: false });
+    }
+    return { lines: lines, blink: true, output: res.output, status: res.status };
+  }
   async function runCmd(line) {
     if (!line.trim()) return { lines: [] };
     log('$ ' + line, 'cmd');
     syncEditor();
+    if (/^\s*fasm(?:\s|$)/.test(line)) return afterCmd(line, await runFasmCmd(line));
     if (/^\s*debug(?:\s|$)/.test(line)) return afterCmd(line, await dbg.command(line));
     var tool = /^\s*(nasm|ld|gcc)(?:\s|$)/.exec(line);
     if (tool) {
@@ -852,6 +938,9 @@
     scheduleSave();
     renderExplorer();
     if (!hadError(res) && !res.clear) {
+      if (res.blink && res.status === 0 && res.output && files.has(res.output)) {
+        try { download(res.output); } catch (e) { /* manual ↓ button still works */ }
+      }
       var toks = line.trim().split(/\s+/);
       try {
         if (toks[0] === 'ld' || toks[0] === 'gcc') {
@@ -1117,7 +1206,11 @@
     files.forEach(function (bytes, name) { list.push({ name: name, data: bytes }); });
     return list;
   }
-  function download(bytes, filename, type) {
+  /* NOTE: this is deliberately NOT called `download`. There is already a
+     `download(name)` for workspace files above; two hoisted function
+     declarations with the same name would make the auto-download export a
+     string instead of the real binary. */
+  function downloadBytes(bytes, filename, type) {
     if (typeof URL === 'undefined' || !URL.createObjectURL) { log('cannot download here', 'err'); return; }
     var url = URL.createObjectURL(new Blob([bytes], { type: type }));
     var a = document.createElement('a');
@@ -1131,7 +1224,7 @@
     var list = workspaceList();
     if (!list.length) { log('nothing to export — the workspace is empty', 'err'); return; }
     var zip = Archive.zipCreate(list);
-    download(zip, 'workspace.zip', 'application/zip');
+    downloadBytes(zip, 'workspace.zip', 'application/zip');
     log('exported ' + list.length + ' file(s) to workspace.zip (' + zip.length + ' bytes).');
   }
   // export the workspace as a zstd-compressed tar
@@ -1142,7 +1235,7 @@
     var tar = Archive.tarCreate(list);
     Archive.zstdCompress(tar).then(function (zst) {
       var out = Archive.zstdWithComment(zst);
-      download(out, 'workspace.tar.zst', 'application/zstd');
+      downloadBytes(out, 'workspace.tar.zst', 'application/zstd');
       log('exported ' + list.length + ' file(s) to workspace.tar.zst (' + tar.length + ' → ' + out.length + ' bytes).');
     }).catch(function (e) { log('export failed: ' + (e && e.message ? e.message : e), 'err'); });
   }
@@ -1218,20 +1311,32 @@
     var asm = $('assembler').value;
     var fmt = $('format').value, inp = $('infile').value.trim() || 'main.asm',
         out = $('outfile').value.trim() || 'main.o', extra = $('extra').value.trim();
-    if (asm === 'as') {
+    if (asm === 'fasm') {
+      return 'fasm ' + inp + ' ' + fasmOutputName() + (extra ? ' ' + extra : '');
+    } else if (asm === 'as') {
       return 'as ' + inp + ' -o ' + out + (extra ? ' ' + extra : '');
     } else if (asm === 'uasm') {
       return 'uasm ' + inp + ' /Fo' + out + (extra ? ' ' + extra : '');
     }
     return 'nasm -f ' + fmt + ' ' + inp + ' -o ' + out + (extra ? ' ' + extra : '');
   }
+  /* FASM decides the format from the source, so its default output is an
+     executable, not main.o. Respect a manually edited output field. */
+  function fasmOutputName() {
+    var out = $('outfile').value.trim() || 'program';
+    if (!outputTouched && /\.o$/i.test(out)) return 'program';
+    return out;
+  }
   function refreshPreview() {
     $('cmdpreview').textContent = '$ ' + buildNasmCmd();
     var asm = $('assembler').value;
-    var names = { nasm: 'NASM', as: 'GNU AS', uasm: 'UASM' };
+    var names = { nasm: 'NASM', as: 'GNU AS', uasm: 'UASM', fasm: 'FASM (Blink)' };
     var name = names[asm] || asm;
     $('compileBtn').textContent = 'Compile with ' + name;
     $('compileTitle').textContent = 'Compile with ' + name;
+    var isFasm = asm === 'fasm';
+    $('format').disabled = isFasm;
+    $('fasmNote').style.display = isFasm ? 'block' : 'none';
   }
   function replaceExt(name, ext) { var i = name.lastIndexOf('.'); return (i > 0 ? name.slice(0, i) : name) + ext; }
 
@@ -1255,11 +1360,15 @@
   $('assembler').addEventListener('change', refreshPreview);
 
   $('compileBtn').addEventListener('click', async function () {
-    var fmt = $('format').value, out = $('outfile').value.trim() || 'main.o';
+    var isFasm = $('assembler').value === 'fasm';
+    var fmt = $('format').value, out = isFasm ? fasmOutputName() : ($('outfile').value.trim() || 'main.o');
     var res = await runCmd(buildNasmCmd());
     if (!hadError(res) && files.has(out)) {
       lastOutput = out;
-      if (fmt === 'bin') {
+      if (isFasm) {
+        $('linkBtn').disabled = true;
+        showRunNote(out, false);
+      } else if (fmt === 'bin') {
         $('linkBtn').disabled = true;
         showRunNote(out, true);
       } else {
@@ -1268,6 +1377,22 @@
         refreshLinkPreview();
       }
       log('OK: ' + out + ' (' + files.get(out).length + ' bytes)');
+    }
+  });
+
+  /* Assemble with FASM → boot Blink (with fasm.x64 installed) → assemble →
+     copy the output into the Explorer → auto-download it. */
+  $('fasmBtn').addEventListener('click', async function () {
+    var inp = $('infile').value.trim() || 'main.asm';
+    var out = fasmOutputName();
+    var extra = $('extra').value.trim();
+    var line = 'fasm ' + inp + ' ' + out + (extra ? ' ' + extra : '');
+    var res = await runCmd(line);
+    if (!hadError(res) && files.has(out)) {
+      lastOutput = out;
+      $('linkBtn').disabled = true;
+      showRunNote(out, false);
+      log('OK: ' + out + ' (' + files.get(out).length + ' bytes) — blink → workspace → download');
     }
   });
 
@@ -1406,6 +1531,20 @@
     currentExample = v;
     editor.value = EXAMPLES[v];
     editor.dispatchEvent(new Event('input'));
+    if (v === 'fasm') {
+      $('assembler').value = 'fasm';
+      $('infile').value = activeFile;
+      $('outfile').value = 'program';
+      outputTouched = true;
+      if (!files.has('greet.inc')) files.set('greet.inc', enc(FASM_INC));
+      refreshPreview();
+      renderExplorer();
+      scheduleSave();
+      log('FASM example loaded: press "Assemble with FASM" to boot Blink.', 'cmd');
+    } else if ($('assembler').value === 'fasm') {
+      $('assembler').value = 'nasm';
+      refreshPreview();
+    }
   });
 
 /*__TOOLCHAIN_RUNNER__*/
